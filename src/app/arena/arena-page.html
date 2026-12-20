@@ -1,0 +1,194 @@
+<h1>Arena</h1>
+
+<app-explain-box>
+  <p>
+    W każdym kroku model liczy prawdopodobieństwo każdego możliwego następnego tokena i losuje jeden
+    z nich. <code>temperature</code> wyostrza (&lt; 1) albo spłaszcza (&gt; 1) ten rozkład, a
+    <code>top_p</code> zawęża losowanie do najbardziej prawdopodobnych tokenów.
+  </p>
+  <p>
+    Przy <code>temperature: 0</code> model zawsze bierze najbardziej prawdopodobny token, więc
+    <code>seed</code> nic nie zmienia; przy wyższej temperaturze ten sam <code>seed</code> powtarza
+    odpowiedź. Nawet wtedy identyczny wynik nie jest gwarantowany: obliczenia na GPU zależą od
+    kolejności sumowania, która może się zmienić np. gdy serwer liczy kilka żądań naraz.
+  </p>
+  <p>
+    Puste pole oznacza, że parametr nie trafia do żądania i obowiązuje wartość z Modelfile
+    (podpowiedź w polu). Najedź na nazwę parametru, żeby zobaczyć, co robi.
+  </p>
+</app-explain-box>
+
+@if (modelsError(); as error) {
+  <p class="error">Nie udało się pobrać listy modeli: {{ error }}. Czy Ollama działa?</p>
+}
+
+<section class="card">
+  <label for="prompt">Prompt — ten sam dla wszystkich kolumn</label>
+  <textarea
+    id="prompt"
+    rows="3"
+    [value]="store.prompt()"
+    [disabled]="store.running()"
+    (input)="setPrompt($event)"
+    (keydown.control.enter)="run()"
+    placeholder="Np. Wyjaśnij w trzech zdaniach, czym jest kwantyzacja modelu."
+  ></textarea>
+
+  <div class="controls">
+    <fieldset class="mode" [disabled]="store.running()">
+      <label>
+        <input
+          type="radio"
+          name="mode"
+          [checked]="store.mode() === 'sequential'"
+          (change)="setMode('sequential')"
+        />
+        po kolei
+      </label>
+      <label>
+        <input
+          type="radio"
+          name="mode"
+          [checked]="store.mode() === 'parallel'"
+          (change)="setMode('parallel')"
+        />
+        równolegle
+      </label>
+    </fieldset>
+    <button type="button" class="primary" (click)="run()" [disabled]="!!runBlocker()">
+      Uruchom
+    </button>
+    <button type="button" (click)="store.stopAll()" [disabled]="!store.running()">
+      Zatrzymaj wszystko
+    </button>
+    <button type="button" (click)="store.addColumn()" [disabled]="!store.canAddColumn()">
+      Dodaj kolumnę
+    </button>
+    <span class="muted">{{ runBlocker() ?? 'Ctrl+Enter też uruchamia.' }}</span>
+  </div>
+
+  @if (store.mode() === 'parallel') {
+    <p class="muted note">
+      Równolegle: wszystkie żądania idą naraz. Różne modele konkurują o VRAM i GPU, a ten sam model
+      przy
+      <code>OLLAMA_NUM_PARALLEL=1</code> i tak obsłuży je po kolei (widać to w „Oczekiwaniu”).
+      Pomiary szybkości nie są wtedy porównywalne.
+    </p>
+  } @else {
+    <p class="muted note">
+      Po kolei: następna kolumna startuje, gdy poprzednia skończy. Kolumny nie konkurują o GPU, więc
+      pomiary są porównywalne.
+    </p>
+  }
+</section>
+
+@if (reloads().length > 0) {
+  <div class="warning" role="alert">
+    <strong>Przeładowanie modelu</strong>
+    <ul>
+      @for (reload of reloads(); track reload.column) {
+        <li>
+          Kolumna {{ reload.column }} ({{ reload.model }}): model był już załadowany, a wczytywał
+          się ponownie przez {{ reload.load }}.
+        </li>
+      }
+    </ul>
+    <p>
+      Ollama trzyma w pamięci model razem z buforem kontekstu o konkretnym rozmiarze. Dlatego inna
+      wartość
+      <code>num_ctx</code> wymaga wczytania modelu od nowa. Modele, które razem nie mieszczą się w
+      VRAM, wypychają się nawzajem.
+      @if (roundMode() === 'parallel') {
+        W trybie równoległym kolumny czekają wtedy na siebie, więc czasów z tej rundy nie da się
+        uczciwie porównać.
+      }
+      Ujednolić <code>num_ctx</code>, ogranicz liczbę modeli albo uruchom po kolei.
+    </p>
+  </div>
+}
+
+<div class="columns" [style.--columns]="store.columns().length">
+  @for (config of store.columns(); track config.id; let i = $index) {
+    @let output = outputs().get(config.id);
+    <section class="card column">
+      <app-column-editor
+        [config]="config"
+        [index]="i"
+        [models]="chatModels()"
+        [disabled]="store.running()"
+        [canRemove]="store.canRemoveColumn()"
+        [canDuplicate]="store.canAddColumn()"
+        (changed)="store.updateColumn($event)"
+        (removed)="store.removeColumn(config.id)"
+        (duplicated)="store.duplicateColumn(config.id)"
+      />
+      <app-column-output
+        [run]="output?.run"
+        [loadKind]="output?.loadKind"
+        (stopped)="store.stop(config.id)"
+      />
+    </section>
+  }
+</div>
+
+@if (charts(); as charts) {
+  <section class="card">
+    <h2>Porównanie</h2>
+    <app-explain-box>
+      <p>
+        <strong>Ładowanie</strong> (<code>load_duration</code>) to wczytanie modelu do pamięci: przy
+        pierwszym użyciu trwa sekundy, potem kilka milisekund.
+        <strong>Przetwarzanie promptu</strong>
+        (prefill) liczy wszystkie tokeny wejścia naraz, dlatego ma dużo więcej tok/s niż
+        <strong>generowanie</strong>, w którym tokeny powstają po jednym, a każdy zależy od
+        poprzedniego.
+      </p>
+      <p>
+        <strong>TTFT</strong> mierzymy w przeglądarce, od wysłania żądania do pierwszego tokena.
+        Obejmuje ładowanie, kolejkę i prefill, więc to czas, który realnie czuje użytkownik. Liczba
+        tokenów odpowiedzi zawiera thinking: model, który długo myśli, zużywa więcej czasu, nawet
+        jeśli generuje szybko.
+      </p>
+    </app-explain-box>
+    <div class="charts">
+      @for (chart of charts; track chart.title) {
+        <app-bar-chart
+          [title]="chart.title"
+          [data]="chart.data"
+          [format]="chart.format"
+          [better]="chart.better"
+        />
+      }
+    </div>
+  </section>
+}
+
+@if (loadedAfter(); as loaded) {
+  <section class="card">
+    <h2>W pamięci po rundzie <code>/api/ps</code></h2>
+    @if (loaded.length === 0) {
+      <p class="muted">Żaden model nie został w pamięci.</p>
+    } @else {
+      <table class="compact">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th class="num">W pamięci</th>
+            <th class="num">Na GPU</th>
+            <th class="num">Kontekst</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (model of loaded; track model.name) {
+            <tr>
+              <td>{{ model.name }}</td>
+              <td class="num">{{ model.size }}</td>
+              <td class="num">{{ model.gpu }}</td>
+              <td class="num">{{ model.context }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+}

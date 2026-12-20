@@ -1,5 +1,6 @@
 import { StreamEvent } from './ndjson';
 import { ChatChunk } from './ollama-api';
+import { errorMessage, isAbortError } from './ollama-client';
 
 /**
  * - streaming: trwa odbieranie,
@@ -87,6 +88,11 @@ export interface ServerStats {
   evalTokens: number;
   evalMs: number;
   evalTps: number | null;
+  /**
+   * Reszta total_duration poza ładowaniem, promptem i generowaniem. Głównie czekanie w kolejce:
+   * przy OLLAMA_NUM_PARALLEL=1 drugie żądanie do tego samego modelu czeka, aż pierwsze skończy.
+   */
+  otherMs: number;
   totalMs: number;
   doneReason?: string;
 }
@@ -113,12 +119,14 @@ export function computeStats(state: GenerationState): GenerationStats {
 }
 
 function serverStats(chunk: ChatChunk): ServerStats {
+  const loadNs = chunk.load_duration ?? 0;
   const promptNs = chunk.prompt_eval_duration ?? 0;
   const evalNs = chunk.eval_duration ?? 0;
+  const totalNs = chunk.total_duration ?? 0;
   const promptTokens = chunk.prompt_eval_count ?? 0;
   const evalTokens = chunk.eval_count ?? 0;
   return {
-    loadMs: nsToMs(chunk.load_duration ?? 0),
+    loadMs: nsToMs(loadNs),
     promptTokens,
     promptCachedTokens: chunk.prompt_eval_cached_count,
     promptMs: nsToMs(promptNs),
@@ -126,9 +134,38 @@ function serverStats(chunk: ChatChunk): ServerStats {
     evalTokens,
     evalMs: nsToMs(evalNs),
     evalTps: tokensPerSecond(evalTokens, evalNs),
-    totalMs: nsToMs(chunk.total_duration ?? 0),
+    otherMs: nsToMs(Math.max(0, totalNs - loadNs - promptNs - evalNs)),
+    totalMs: nsToMs(totalNs),
     doneReason: chunk.done_reason,
   };
+}
+
+/**
+ * Odbiera strumień do końca i po każdym zdarzeniu przekazuje nowy stan.
+ * Strumień jest leniwy (async generator), więc żądanie HTTP rusza dopiero w pętli —
+ * już po zanotowaniu startedAt. Dzięki temu TTFT obejmuje cały czas od wysłania żądania.
+ */
+export async function consumeStream(
+  events: AsyncIterable<StreamEvent>,
+  onUpdate: (state: GenerationState) => void,
+  now: () => number,
+): Promise<GenerationState> {
+  let state = startGeneration(now());
+  onUpdate(state);
+  try {
+    for await (const event of events) {
+      state = applyEvent(state, event, now());
+      onUpdate(state);
+    }
+    state = endGeneration(state, { kind: 'eof' }, now());
+  } catch (error) {
+    const end: GenerationEnd = isAbortError(error)
+      ? { kind: 'aborted' }
+      : { kind: 'failed', message: errorMessage(error) };
+    state = endGeneration(state, end, now());
+  }
+  onUpdate(state);
+  return state;
 }
 
 export function nsToMs(ns: number): number {

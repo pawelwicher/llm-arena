@@ -52,8 +52,9 @@ ustaw zmienną dla swojego konta (np. w PowerShell
 
 ```
 src/app/core/     komunikacja z Ollamą: typy API, parser NDJSON, klient, statystyki generowania
-src/app/shared/   wspólne komponenty i formatowanie
+src/app/shared/   wspólne komponenty, wykres słupkowy i formatowanie
 src/app/models/   widok Modele (/api/tags, /api/show, /api/ps, wyładowanie)
+src/app/arena/    widok Arena (2–4 kolumny, po kolei/równolegle, Stop, statystyki, przeładowania)
 ```
 
 Konwencje projektu: [CLAUDE.md](CLAUDE.md). Wymagania: [SPEC.md](SPEC.md).
@@ -67,3 +68,16 @@ Pełna lista powstanie razem z kolejnymi widokami. Na razie:
    tyle Ollama przydziela domyślnie. *Czego się spodziewać:* dłuższy prompt zostanie przycięty, jeśli nie podasz `num_ctx`.
 2. **Domyślne parametry z Modelfile.** W szczegółach modelu zobacz sekcję „Domyślne parametry”. *Czego się spodziewać:*
    qwen3 ma własne `temperature 0.6` i `top_k 20` — to one działają, gdy w żądaniu nie podasz `options`.
+3. **Seed a temperatura.** W arenie zduplikuj kolumnę z tym samym modelem, ustaw w obu `temperature 0`, a `seed`
+   na 1 i 2. Potem powtórz z `temperature 1` i tym samym `seed` w obu kolumnach. *Czego się spodziewać:*
+   przy 0 obie odpowiedzi identyczne mimo różnych seedów (model bierze zawsze najbardziej prawdopodobny token);
+   przy 1 i tym samym seedzie — też identyczne; bez seeda — różne.
+4. **Przeładowanie przez num_ctx.** Uruchom rundę, potem w jednej kolumnie ustaw `num_ctx 8192` i uruchom
+   ponownie. *Czego się spodziewać:* ostrzeżenie „Przeładowanie modelu” i kilka sekund `load_duration` —
+   bufor kontekstu ma stały rozmiar, więc inny `num_ctx` wymaga wczytania modelu od nowa.
+5. **Thinking zjada limit.** Dla qwen3 ustaw `num_predict 60` i zostaw `think` domyślne. *Czego się spodziewać:*
+   pusta odpowiedź z `done_reason: length` — cały limit poszedł na myślenie. Z `think false` ten sam limit
+   wystarczy na odpowiedź.
+6. **Po kolei czy równolegle.** Dwie kolumny z tym samym modelem i tymi samymi ustawieniami, tryb równoległy.
+   *Czego się spodziewać:* przy domyślnym `OLLAMA_NUM_PARALLEL=1` jedna z kolumn ma setki ms „Oczekiwania” —
+   serwer i tak liczy je po kolei. Ustaw `OLLAMA_NUM_PARALLEL=2`, zrestartuj Ollamę i porównaj tok/s.

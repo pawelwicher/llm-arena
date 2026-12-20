@@ -53,7 +53,7 @@ export class OllamaClient {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...request, stream: true }),
+      body: JSON.stringify(streamingBody(request)),
       signal,
     });
     if (!response.ok) throw await toOllamaError(response);
@@ -77,6 +77,11 @@ export class OllamaClient {
     // Ufamy kształtowi opisanemu w dokumentacji — nie walidujemy każdej odpowiedzi.
     return (await response.json()) as T;
   }
+}
+
+/** Dokładnie to, co streamChat wysyła — także do podglądu surowej komunikacji. */
+export function streamingBody(request: ChatRequest): ChatRequest {
+  return { ...request, stream: true };
 }
 
 /** Ollama zgłasza błędy jako {"error": "..."} z kodem 4xx/5xx. */

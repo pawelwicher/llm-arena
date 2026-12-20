@@ -1,4 +1,4 @@
-import { RunningModel, ShowResponse, ThinkValue } from './ollama-api';
+import { InstalledModel, RunningModel, ShowResponse, ThinkValue } from './ollama-api';
 
 const SIZE_SUFFIX: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
 
@@ -52,10 +52,21 @@ export function gpuShare(model: RunningModel): number {
   return model.size > 0 ? model.size_vram / model.size : 0;
 }
 
-/** Wartości `think`, które można wysłać temu modelowi; pusta lista = brak thinkingu. */
+/**
+ * Wartości `think`, które można wysłać temu modelowi; pusta lista = brak thinkingu.
+ * Model bez thinkingu bywa opisany jako values: [false] (np. llama3.2) — `think: true` dałby wtedy HTTP 400.
+ */
 export function thinkOptions(show: ShowResponse): ThinkValue[] {
-  if (show.thinking) return show.thinking.values;
+  if (show.thinking) {
+    const values = show.thinking.values;
+    return values.every((value) => value === false) ? [] : values;
+  }
   return show.capabilities?.includes('thinking') ? [false, true] : [];
+}
+
+/** Modele do czatu. Brak `capabilities` (starsze serwery) = zakładamy, że model umie czatować. */
+export function isChatModel(model: InstalledModel): boolean {
+  return model.capabilities === undefined || model.capabilities.includes('completion');
 }
 
 const CAPABILITY_LABELS: Record<string, string> = {

@@ -7,5 +7,10 @@ export const routes: Routes = [
     title: 'Modele · Werdykt',
     loadComponent: () => import('./models/models-page').then((m) => m.ModelsPage),
   },
+  {
+    path: 'arena',
+    title: 'Arena · Werdykt',
+    loadComponent: () => import('./arena/arena-page').then((m) => m.ArenaPage),
+  },
   { path: '**', redirectTo: 'models' },
 ];

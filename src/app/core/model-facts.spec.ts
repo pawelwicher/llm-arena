@@ -1,11 +1,12 @@
 import {
   gpuShare,
+  isChatModel,
   maxContextLength,
   parseModelfileParameters,
   parseParameterSize,
   thinkOptions,
 } from './model-facts';
-import { RunningModel, ShowResponse } from './ollama-api';
+import { InstalledModel, RunningModel, ShowResponse } from './ollama-api';
 
 const details = {
   format: 'gguf',
@@ -80,5 +81,23 @@ describe('thinkOptions', () => {
 
   it('is empty for a model without thinking', () => {
     expect(thinkOptions({ details, capabilities: ['completion'] })).toEqual([]);
+  });
+
+  it('treats values: [false] as no thinking (llama3.2 reports it this way)', () => {
+    expect(thinkOptions({ details, thinking: { values: [false], default: false } })).toEqual([]);
+  });
+});
+
+describe('isChatModel', () => {
+  const model = (capabilities?: string[]) =>
+    ({ name: 'm', details, capabilities }) as InstalledModel;
+
+  it('excludes embedding-only models', () => {
+    expect(isChatModel(model(['embedding']))).toBe(false);
+    expect(isChatModel(model(['completion', 'vision']))).toBe(true);
+  });
+
+  it('assumes chat when the server does not report capabilities', () => {
+    expect(isChatModel(model(undefined))).toBe(true);
   });
 });

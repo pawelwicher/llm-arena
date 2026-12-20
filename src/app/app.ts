@@ -9,5 +9,8 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
-  protected readonly links = [{ path: '/models', label: 'Modele' }];
+  protected readonly links = [
+    { path: '/models', label: 'Modele' },
+    { path: '/arena', label: 'Arena' },
+  ];
 }

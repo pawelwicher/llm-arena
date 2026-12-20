@@ -44,12 +44,19 @@ src/app/
              ollama-api.ts   typy API (pola udokumentowane vs „zaobserwowane” w 0.40.24 — te są opcjonalne)
              ndjson.ts       bajty → linie → zdarzenia strumienia (TextDecoder { stream: true }, niepełna linia)
              ollama-client.ts serwis fetch: listModels, showModel, listRunning, unload, streamChat (AsyncGenerator)
-             generation.ts   reduktor stanu generowania + statystyki (ns → ms, tok/s, TTFT)
+             generation.ts   reduktor stanu generowania + statystyki (ns → ms, tok/s, TTFT) + consumeStream
              model-facts.ts  fakty o modelu z /api/show i /api/ps
-  shared/    explain-box.ts („Co tu widać?”), format.ts (liczby po polsku); później wykresy SVG
+             column-config.ts ColumnConfig (model + parametry) i buildChatRequest
+  shared/    explain-box.ts („Co tu widać?”), format.ts (liczby po polsku), bar-chart.ts (słupki HTML/CSS)
   models/    widok Modele
-  …          kolejne widoki: arena/, suites/, history/, judge/, ratings/, lab/, summary/
+  arena/     arena-store.ts (serwis root: kolumny, runda, po kolei/równolegle, Stop),
+             load-analysis.ts (warm/cold/reload), column-editor.ts, column-output.ts, arena-page.*
+  …          kolejne widoki: suites/, history/, judge/, ratings/, lab/, summary/
 ```
+
+Wykresy: kolory kolumn to `--series-1..4` w `src/styles.css` (paleta sprawdzona walidatorem CVD dla jasnego
+i ciemnego motywu). Kolor idzie za kolumną, nie za miejscem w rankingu. Przy słupku zawsze etykieta i wartość
+(w jasnym motywie kolory 2–4 mają kontrast < 3:1, więc sam kolor nie może nieść informacji).
 
 ## Ollama — ustalenia (zweryfikowane, nie zgaduj)
 
@@ -59,8 +66,19 @@ Przed użyciem nowego pola sprawdź docs.ollama.com i odpowiedź działającego 
 - Błędy HTTP: `{"error": "…"}` z kodem 4xx/5xx (404 nieznany model, 400 zły JSON).
 - `num_predict` obejmuje tokeny thinkingu — przy małym limicie odpowiedź może być pusta (`done_reason: "length"`).
 - Domyślny `num_ctx` to 4096 (widać w `/api/ps`), choć qwen3 obsługuje 40 960.
-- `think`: boolean albo poziom z `/api/show` → `thinking.values`. `format` (JSON Schema) działa razem z `think`.
+- `think`: boolean albo poziom z `/api/show` → `thinking.values`. `thinking.values: [false]` = brak thinkingu
+  (llama3.2); `think: true` do takiego modelu → HTTP 400. `format` (JSON Schema) działa razem z `think`.
 - Wyładowanie: `POST /api/chat` z `messages: []` i `keep_alive: 0` → `done_reason: "unload"`.
+
+Zmierzone (Ollama 0.40.24, RTX 4070 12 GB):
+- `load_duration`: model w pamięci 2–25 ms, zimny start 1–30 s. Dwa równoległe żądania przy zimnym starcie
+  pokazują OBA ~to samo `load_duration` (drugie czeka na to samo ładowanie) — to nie jest przeładowanie.
+- Zmiana `num_ctx` dla załadowanego modelu = ponowne ładowanie (~3 s, przy pełnym VRAM nawet ~12 s).
+- `total − load − prompt − eval` = czas w kolejce (przy `OLLAMA_NUM_PARALLEL=1` drugie żądanie do tego samego
+  modelu czeka). Bez przerwania długiego generowania kolejne żądanie czekało 6,2 s, po przerwaniu 13 ms —
+  abort `fetch` przez proxy faktycznie zatrzymuje generowanie na serwerze.
+- `temperature: 0` → `seed` bez znaczenia (identyczny tekst). `temperature: 1` + ten sam `seed` → identyczny tekst.
+- Pierwsze generowanie po załadowaniu bywa wielokrotnie wolniejsze (qwen3: 2,6 tok/s zamiast 87).
 
 ## Decyzje projektowe (z zaakceptowanego planu)
 
@@ -85,7 +103,10 @@ Runtime: tylko `idb` (od etapu 3). Dev: to, co dał `ng new`, plus `fake-indexed
 ## Testy
 
 - Vitest, plik `*.spec.ts` obok testowanego pliku; nazwy `describe`/`it` po angielsku.
-- Testuj czyste funkcje i serwisy; `fetch` mockuj przez `vi.stubGlobal('fetch', …)`.
+- Testuj czyste funkcje i serwisy; `fetch` mockuj przez `vi.stubGlobal('fetch', …)`, `OllamaClient` w serwisach
+  podmieniaj przez `{ provide: OllamaClient, useValue: fake }` (zob. `arena-store.spec.ts`).
+- `src/test-setup.ts` przywraca `localStorage` z jsdom — Node 26 przesłania go własnym (undefined bez flagi).
+- Efekty (`effect`) w testach uruchamia `TestBed.tick()`.
 - E2E (etap 7): Playwright w `e2e/`, Ollama zamockowana przez `page.route`.
 
 ## Warstwa edukacyjna
@@ -99,7 +120,7 @@ Każdy etap: `ng build` bez błędów → zielone `ng test` → prettier → com
 (co powstało, co sprawdzić ręcznie).
 
 1. ✅ Szkielet, proxy, rdzeń Ollamy (NDJSON, klient, statystyki), widok Modele.
-2. Arena: kolumny 2–4, parametry, tryby po kolei/równolegle, Stop, thinking, surowe dane, wykresy, ostrzeżenie o przeładowaniu.
+2. ✅ Arena: kolumny 2–4, parametry, tryby po kolei/równolegle, Stop, thinking, surowe dane, wykresy, ostrzeżenie o przeładowaniu.
 3. Zestawy, IndexedDB, historia, porównanie przebiegów, eksport/import, przykładowy zestaw.
 4. Sędzia: rubryka, anonimizacja, JSON Schema, walidacja i ponowienia, listwise/pairwise, ostrzeżenia, podgląd promptu.
 5. Moje oceny na ślepo i metryki zgodności.

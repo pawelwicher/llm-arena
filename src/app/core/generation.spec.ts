@@ -1,6 +1,7 @@
 import {
   applyEvent,
   computeStats,
+  consumeStream,
   endGeneration,
   GenerationState,
   startGeneration,
@@ -133,6 +134,7 @@ describe('computeStats', () => {
         evalTokens: 50,
         evalMs: 1000,
         evalTps: 50,
+        otherMs: 400, // 2000 − 500 − 100 − 1000: czas poza ładowaniem, promptem i generowaniem
         totalMs: 2000,
         doneReason: 'stop',
       },
@@ -150,5 +152,57 @@ describe('computeStats', () => {
 describe('tokensPerSecond', () => {
   it('returns null instead of Infinity for zero duration', () => {
     expect(tokensPerSecond(10, 0)).toBeNull();
+  });
+});
+
+describe('consumeStream', () => {
+  function clock(...times: number[]): () => number {
+    let i = 0;
+    return () => times[Math.min(i++, times.length - 1)];
+  }
+
+  async function* events(...items: (StreamEvent | Error)[]): AsyncGenerator<StreamEvent> {
+    for (const item of items) {
+      if (item instanceof Error) throw item;
+      yield item;
+    }
+  }
+
+  it('reports every intermediate state and ends with done', async () => {
+    const seen: string[] = [];
+    const final = await consumeStream(
+      events(chunkEvent('Ta'), chunkEvent('k'), chunkEvent('', undefined, FINAL)),
+      (state) => seen.push(`${state.status}:${state.content}`),
+      clock(0, 10, 20, 30, 40),
+    );
+    expect(final.status).toBe('done');
+    expect(seen).toEqual(['streaming:', 'streaming:Ta', 'streaming:Tak', 'done:Tak', 'done:Tak']);
+  });
+
+  it('marks a stream without done: true as incomplete', async () => {
+    const final = await consumeStream(events(chunkEvent('A')), () => undefined, clock(0, 5, 9));
+    expect(final.status).toBe('incomplete');
+  });
+
+  it('turns an abort into stopped and keeps what arrived before it', async () => {
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
+    const final = await consumeStream(
+      events(chunkEvent('A'), abort),
+      () => undefined,
+      clock(0, 5, 9),
+    );
+    expect(final).toMatchObject({ status: 'stopped', content: 'A' });
+  });
+
+  it('turns any other failure into error with its message', async () => {
+    const final = await consumeStream(
+      events(new Error('HTTP 400: "llama3.2:3b" does not support thinking')),
+      () => undefined,
+      clock(0, 5),
+    );
+    expect(final).toMatchObject({
+      status: 'error',
+      error: 'HTTP 400: "llama3.2:3b" does not support thinking',
+    });
   });
 });

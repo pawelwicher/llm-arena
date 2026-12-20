@@ -14,6 +14,11 @@
   --error-bg: #fdecea;
   --radius: 6px;
   --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  /* Kolory kolumn areny (paleta zweryfikowana pod kątem daltonizmu, sloty 1–4). */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -30,6 +35,10 @@
     --warn-bg: #3a2c14;
     --error: #ff8a80;
     --error-bg: #3b1d1b;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
   }
 }
 
@@ -185,4 +194,65 @@ table.compact td {
   background: var(--accent-bg);
   color: var(--accent);
   margin-left: 0.4rem;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+input:not([type='radio'], [type='checkbox']),
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.45rem;
+  width: 100%;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent-border);
+  border-color: var(--accent);
+}
+
+fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.warning {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.warning strong {
+  color: var(--warn);
+}
+
+pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
 }
