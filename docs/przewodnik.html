@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Werdykt — przewodnik po widokach</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 14mm 15mm 16mm;
+      }
+      :root {
+        --text: #1d2330;
+        --muted: #5f6b7a;
+        --border: #d9dee5;
+        --accent: #2f5bd3;
+        --accent-bg: #eef3ff;
+        --accent-border: #c9d7fb;
+        --soft: #f6f7f9;
+        --warn: #a15c00;
+        --warn-bg: #fff5e6;
+        --mono: 'Cascadia Code', Consolas, ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font: 9.8pt/1.45 'Segoe UI', system-ui, sans-serif;
+        color: var(--text);
+      }
+      h1 {
+        font-size: 21pt;
+        margin: 0 0 2mm;
+      }
+      h2 {
+        font-size: 15pt;
+        margin: 0 0 1mm;
+        display: flex;
+        align-items: baseline;
+        gap: 3mm;
+      }
+      h2 .num {
+        color: var(--accent);
+      }
+      h2 code {
+        font-size: 10pt;
+        font-weight: 400;
+      }
+      h3 {
+        font-size: 10.5pt;
+        margin: 2.5mm 0 1mm;
+      }
+      p {
+        margin: 0 0 2mm;
+      }
+      ul,
+      ol {
+        margin: 0 0 2mm;
+        padding-left: 4.5mm;
+      }
+      li {
+        margin-bottom: 0.8mm;
+      }
+      code {
+        font-family: var(--mono);
+        font-size: 0.88em;
+        background: var(--soft);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 0 0.25em;
+      }
+      .lead {
+        color: var(--muted);
+        margin-bottom: 4mm;
+      }
+      .tagline {
+        color: var(--muted);
+        margin: 0 0 3mm;
+      }
+      section.view {
+        break-before: page;
+      }
+      .shot {
+        display: block;
+        width: 100%;
+        max-height: 150mm;
+        object-fit: cover;
+        object-position: top;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        margin-bottom: 3mm;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        gap: 0 6mm;
+      }
+      .note {
+        background: var(--warn-bg);
+        border-left: 3px solid var(--warn);
+        padding: 1.8mm 3mm;
+        border-radius: 3px;
+        margin-top: 2mm;
+      }
+      .note h3 {
+        margin-top: 0;
+        color: var(--warn);
+      }
+      .use {
+        background: var(--accent-bg);
+        border-left: 3px solid var(--accent);
+        padding: 1.8mm 3mm;
+        border-radius: 3px;
+      }
+      .use h3 {
+        margin-top: 0;
+        color: var(--accent);
+      }
+      figure {
+        margin: 2mm 0 4mm;
+      }
+      figure svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      figcaption {
+        font-size: 8.8pt;
+        color: var(--muted);
+        margin-top: 1.5mm;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 9.2pt;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 1.2mm 2mm;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 8.5pt;
+      }
+      td:first-child {
+        width: 30%;
+        font-weight: 600;
+      }
+      .box {
+        fill: #fff;
+        stroke: #b9c2ce;
+      }
+      .box-accent {
+        fill: var(--accent-bg);
+        stroke: var(--accent-border);
+      }
+      .t {
+        font: 600 11px 'Segoe UI', system-ui, sans-serif;
+        fill: var(--text);
+      }
+      .m {
+        font: 9.5px 'Segoe UI', system-ui, sans-serif;
+        fill: var(--muted);
+      }
+      .line {
+        stroke: #6b7684;
+        stroke-width: 1.2;
+        fill: none;
+      }
+      .dashed {
+        stroke-dasharray: 4 3;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Werdykt — przewodnik po widokach</h1>
+    <p class="lead">
+      Co robi i do czego służy każda pozycja menu: Modele, Arena, Zestawy, Historia, Sędzia, Moje
+      oceny, Laboratorium, Podsumowanie.
+    </p>
+
+    <h3>Jak widoki się łączą</h3>
+    <figure>
+      <svg viewBox="0 0 680 178" role="img" aria-label="Kolejność pracy w aplikacji">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#6b7684" />
+          </marker>
+        </defs>
+        <rect class="box" x="0" y="66" width="92" height="46" rx="6" />
+        <text class="t" x="46" y="86" text-anchor="middle">Modele</text>
+        <text class="m" x="46" y="101" text-anchor="middle">poznaj modele</text>
+
+        <rect class="box" x="112" y="66" width="92" height="46" rx="6" />
+        <text class="t" x="158" y="86" text-anchor="middle">Arena</text>
+        <text class="m" x="158" y="101" text-anchor="middle">jedno pytanie</text>
+
+        <rect class="box" x="224" y="66" width="92" height="46" rx="6" />
+        <text class="t" x="270" y="86" text-anchor="middle">Zestawy</text>
+        <text class="m" x="270" y="101" text-anchor="middle">wiele pytań</text>
+
+        <rect class="box-accent" x="336" y="66" width="92" height="46" rx="6" />
+        <text class="t" x="382" y="86" text-anchor="middle">Historia</text>
+        <text class="m" x="382" y="101" text-anchor="middle">przebiegi</text>
+
+        <rect class="box" x="468" y="14" width="92" height="46" rx="6" />
+        <text class="t" x="514" y="34" text-anchor="middle">Sędzia</text>
+        <text class="m" x="514" y="49" text-anchor="middle">ocena modelem</text>
+
+        <rect class="box" x="468" y="118" width="92" height="46" rx="6" />
+        <text class="t" x="514" y="138" text-anchor="middle">Moje oceny</text>
+        <text class="m" x="514" y="153" text-anchor="middle">ocena na ślepo</text>
+
+        <rect class="box" x="584" y="14" width="94" height="46" rx="6" />
+        <text class="t" x="631" y="34" text-anchor="middle">Laboratorium</text>
+        <text class="m" x="631" y="49" text-anchor="middle">błędy sędziego</text>
+
+        <rect class="box-accent" x="584" y="118" width="94" height="46" rx="6" />
+        <text class="t" x="631" y="138" text-anchor="middle">Podsumowanie</text>
+        <text class="m" x="631" y="153" text-anchor="middle">wybór modelu</text>
+
+        <path class="line" d="M92 89 H110" marker-end="url(#a)" />
+        <path class="line" d="M204 89 H222" marker-end="url(#a)" />
+        <path class="line" d="M316 89 H334" marker-end="url(#a)" />
+        <path class="line dashed" d="M158 66 V44 H382 V64" marker-end="url(#a)" />
+        <text class="m" x="226" y="39">zapisana runda</text>
+        <path class="line" d="M428 80 L466 42" marker-end="url(#a)" />
+        <path class="line" d="M428 98 L466 136" marker-end="url(#a)" />
+        <path class="line" d="M560 37 H582" marker-end="url(#a)" />
+        <path class="line" d="M560 141 H582" marker-end="url(#a)" />
+        <path class="line" d="M548 60 L594 116" marker-end="url(#a)" />
+      </svg>
+      <figcaption>
+        Arena i Zestawy tworzą <strong>przebiegi</strong> (odpowiedzi kilku konfiguracji na te same
+        prompty). Wszystko dalej pracuje na zapisanym przebiegu: sędzia i Ty go oceniacie,
+        Laboratorium sprawdza sędziego, Podsumowanie zbiera wyniki.
+      </figcaption>
+    </figure>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Widok</th>
+          <th>Jednym zdaniem</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1. Modele</td><td>Co masz zainstalowane, ile to zajmuje i co jest teraz w pamięci karty graficznej.</td></tr>
+        <tr><td>2. Arena</td><td>Jedno pytanie do 2–4 modeli naraz — porównanie treści, szybkości i ustawień na żywo.</td></tr>
+        <tr><td>3. Zestawy</td><td>Listy pytań z odpowiedziami wzorcowymi; uruchomienie daje przebieg do oceny.</td></tr>
+        <tr><td>4. Historia</td><td>Archiwum przebiegów: odpowiedzi obok siebie, statystyki, porównanie, eksport.</td></tr>
+        <tr><td>5. Sędzia</td><td>Inny model ocenia odpowiedzi według rubryki, nie wiedząc, który model je napisał.</td></tr>
+        <tr><td>6. Moje oceny</td><td>Ty oceniasz te same odpowiedzi na ślepo — i sprawdzasz, czy sędzia się z Tobą zgadza.</td></tr>
+        <tr><td>7. Laboratorium</td><td>Eksperymenty pokazujące, gdzie sędzia myli się systematycznie.</td></tr>
+        <tr><td>8. Podsumowanie</td><td>Jakość i szybkość każdej konfiguracji w jednej tabeli — który model wybrać.</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top: 3mm">
+      <strong>Pasek u góry</strong> pokazuje też, co trwa w tle — np. „● Przykładowy zestaw: 5/16”
+      albo „● Sędzia: 3/8”. Kliknięcie wraca do trwającego zadania. Przejście do innego widoku go nie
+      przerywa. Runda areny, przebieg zestawu i ocena sędziego nie mogą działać jednocześnie (Ollama
+      i tak liczyłaby je po kolei). W każdym widoku jest zwijana ramka
+      <strong>„Co tu widać?”</strong> z wyjaśnieniem pojęcia, którego dotyczy.
+    </p>
+
+    <h3 style="margin-top: 5mm">Pierwsza sesja krok po kroku</h3>
+    <ol>
+      <li>
+        <strong>Modele</strong> — sprawdź, co masz zainstalowane, i wybierz 2–3 modele czatowe
+        (embeddingi, np. bge-m3, nie odpowiadają na pytania).
+      </li>
+      <li>
+        <strong>Arena</strong> — ustaw po jednej kolumnie na model, zadaj jedno pytanie i obejrzyj
+        statystyki oraz surową komunikację.
+      </li>
+      <li>
+        <strong>Zestawy</strong> — w panelu „Uruchom zestaw” zaznacz te kolumny i uruchom
+        „Przykładowy zestaw” (8 promptów × liczba modeli).
+      </li>
+      <li><strong>Historia</strong> — otwórz przebieg i przejrzyj odpowiedzi prompt po prompcie.</li>
+      <li>
+        <strong>Sędzia</strong> — wybierz sędziego (najlepiej największy model, spoza rodzin
+        ocenianych), obejrzyj podgląd promptu i kliknij „Oceń przebieg”.
+      </li>
+      <li>
+        <strong>Moje oceny</strong> — oceń te same odpowiedzi na ślepo i porównaj się z sędzią.
+      </li>
+      <li><strong>Laboratorium</strong> — uruchom bias pozycji, żeby zobaczyć, jak pewny jest sędzia.</li>
+      <li><strong>Podsumowanie</strong> — zobacz jakość i szybkość każdej konfiguracji razem.</li>
+    </ol>
+
+    <!-- 1. Modele -->
+    <section class="view">
+      <h2><span class="num">1</span> Modele <code>/models</code></h2>
+      <p class="tagline">Co masz zainstalowane i co jest teraz w pamięci.</p>
+      <img class="shot" src="przewodnik/modele.jpg" alt="Widok Modele" />
+      <div class="cols">
+        <div>
+          <h3>Co robi</h3>
+          <ul>
+            <li>
+              Lista modeli z Ollamy (<code>/api/tags</code>): rodzina, liczba parametrów,
+              kwantyzacja, rozmiar, możliwości (tekst, obraz, narzędzia, thinking, embedding).
+            </li>
+            <li>
+              Kliknięcie nazwy otwiera szczegóły z <code>/api/show</code>: maksymalny kontekst,
+              domyślne parametry z Modelfile (np. <code>temperature</code>, <code>top_p</code>),
+              dozwolone wartości <code>think</code>.
+            </li>
+            <li>
+              „Załadowane do pamięci” (<code>/api/ps</code>): ile model zajmuje, jaka część jest na
+              GPU, przydzielony kontekst, kiedy zostanie wyładowany; przycisk „Wyładuj”.
+            </li>
+          </ul>
+        </div>
+        <div>
+          <div class="use">
+            <h3>Do czego służy</h3>
+            <p>
+              Poznajesz modele, zanim je porównasz: który jest większy, który „myśli”, ile zajmuje.
+              Widzisz też, co siedzi w VRAM — to wyjaśnia, czemu pierwsze pytanie trwa kilka sekund
+              albo czemu generowanie nagle zwolniło.
+            </p>
+          </div>
+          <div class="note">
+            <h3>Na co uważać</h3>
+            <p>
+              „Maks. kontekst” to możliwości modelu, nie to, co dostaje: Ollama przydziela domyślnie
+              4096 tokenów, a dłuższy prompt obcina <strong>bez błędu</strong>. „Na GPU” poniżej
+              100% znaczy, że część warstw liczy procesor.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Arena -->
+    <section class="view">
+      <h2><span class="num">2</span> Arena <code>/arena</code></h2>
+      <p class="tagline">Jedno pytanie do kilku modeli naraz — na żywo.</p>
+      <img class="shot" src="przewodnik/arena.jpg" alt="Widok Arena" />
+      <div class="cols">
+        <div>
+          <h3>Co robi</h3>
+          <ul>
+            <li>
+              Wysyła ten sam prompt do 2–4 kolumn. Kolumna = model + ustawienia: system prompt,
+              <code>think</code>, <code>temperature</code>, <code>top_p</code>, <code>seed</code>,
+              <code>num_ctx</code>, <code>num_predict</code> (puste pole = wartość z Modelfile).
+            </li>
+            <li>Tryb „po kolei” albo „równolegle”; Stop dla kolumny i dla wszystkich.</li>
+            <li>
+              Odpowiedź płynie na żywo, thinking osobno. Pod nią statystyki: ładowanie modelu, czas
+              do pierwszego tokena (TTFT), szybkość promptu i generowania (tok/s), oczekiwanie w
+              kolejce, powód zakończenia.
+            </li>
+            <li>„Surowa komunikacja”: dokładny JSON żądania i każda linia NDJSON odpowiedzi.</li>
+            <li>
+              Wykresy porównawcze, ostrzeżenie o przeładowaniu modelu, stan pamięci po rundzie.
+              Rundę można zapisać jako przebieg.
+            </li>
+          </ul>
+        </div>
+        <div>
+          <div class="use">
+            <h3>Do czego służy</h3>
+            <p>
+              Szybki eksperyment na jednym pytaniu: jak model, temperatura czy thinking zmieniają
+              treść i szybkość odpowiedzi. Tu najlepiej widać mechanikę — tokeny, strumień,
+              ładowanie modelu, kolejkę na serwerze.
+            </p>
+          </div>
+          <div class="note">
+            <h3>Na co uważać</h3>
+            <p>
+              Jedna odpowiedź to anegdota: model mógł mieć szczęście przy losowaniu tokenów. Do
+              wniosków użyj zestawu. Kolumny areny są jednocześnie konfiguracjami, które uruchamiasz
+              w Zestawach.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Zestawy -->
+    <section class="view">
+      <h2><span class="num">3</span> Zestawy <code>/suites</code></h2>
+      <p class="tagline">Wiele pytań na raz — z odpowiedziami wzorcowymi dla sędziego.</p>
+      <img class="shot" src="przewodnik/zestawy.jpg" alt="Widok Zestawy" />
+      <div class="cols">
+        <div>
+          <h3>Co robi</h3>
+          <ul>
+            <li>
+              Edytor list promptów. Każdy prompt ma kategorię, opcjonalny system prompt, odpowiedź
+              wzorcową i wskazówki dla sędziego.
+            </li>
+            <li>
+              „Przykładowy zestaw”: 8 promptów po polsku — fakt, matematyka, kod, streszczenie,
+              format, kreatywne, podchwytliwe i takie, na które uczciwa odpowiedź to „nie wiem”.
+            </li>
+            <li>
+              Panel „Uruchom zestaw”: zaznaczasz kolumny z Areny, wybierasz tryb, a siatka prompt ×
+              konfiguracja pokazuje postęp na żywo. Wynik zapisuje się jako przebieg.
+            </li>
+            <li>Import i eksport zestawów w JSON — zestaw da się też napisać ręcznie.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="use">
+            <h3>Do czego służy</h3>
+            <p>
+              Porównanie na wielu różnych zadaniach daje wzorzec zamiast przypadku: mały model może
+              dobrze streszczać, a mylić się w rachunkach albo zmyślać fakty. Przebieg z zestawu to
+              materiał dla Sędziego, Moich ocen i Laboratorium.
+            </p>
+          </div>
+          <div class="note">
+            <h3>Na co uważać</h3>
+            <p>
+              Wzorzec i wskazówki nie trafiają do ocenianego modelu — dostaje je tylko sędzia.
+              Edycja zestawu nie zmienia wcześniejszych przebiegów: każdy ma własną kopię promptów.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Historia -->
+    <section class="view">
+      <h2><span class="num">4</span> Historia <code>/history</code></h2>
+      <p class="tagline">Archiwum przebiegów i punkt wyjścia do oceny.</p>
+      <img class="shot" src="przewodnik/historia.jpg" alt="Szczegóły przebiegu w Historii" />
+      <div class="cols">
+        <div>
+          <h3>Co robi</h3>
+          <ul>
+            <li>
+              Lista zapisanych przebiegów (z zestawów i z areny): data, konfiguracje, liczba
+              odpowiedzi, oznaczenie przerwanych.
+            </li>
+            <li>
+              Szczegóły przebiegu (na zrzucie): sumy na konfigurację — szybkość, TTFT, ładowania — i
+              odpowiedzi wszystkich konfiguracji prompt po prompcie, obok siebie.
+            </li>
+            <li>Stąd przechodzisz dalej: „Oceń sędzią”, „Oceń sam”, „Podsumowanie”.</li>
+            <li>
+              Zaznacz dwa przebiegi → „Porównaj zaznaczone”: które odpowiedzi są identyczne i jak
+              zmieniła się szybkość.
+            </li>
+            <li>Eksport przebiegu razem z jego ocenami i eksperymentami; import pliku.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="use">
+            <h3>Do czego służy</h3>
+            <p>
+              Przechowuje wyniki i pozwala do nich wracać. Uruchom ten sam zestaw dwa razy i
+              porównaj — zobaczysz, ile w odpowiedziach jest losowości i jak pierwsze uruchomienie
+              (ładowanie modelu) zawyża czasy.
+            </p>
+          </div>
+          <div class="note">
+            <h3>Na co uważać</h3>
+            <p>
+              Przebieg nie przechowuje pojedynczych linii z tokenami — tylko treść, czasy i ostatnią
+              linię z metrykami serwera. Cały strumień zobaczysz tylko na żywo, w Arenie.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Sędzia -->
+    <section class="view">
+      <h2><span class="num">5</span> Sędzia <code>/judge</code></h2>
+      <p class="tagline">Model ocenia odpowiedzi innych modeli (LLM-as-judge). Najpierw ustawienia.</p>
+      <img class="shot" src="przewodnik/sedzia-gora.jpg" alt="Ustawienia sędziego" />
+      <div class="cols">
+        <div>
+          <h3>Co robi — przygotowanie oceny</h3>
+          <ul>
+            <li>
+              Wybierasz przebieg i model sędziego z parametrami (domyślnie
+              <code>temperature 0</code>, <code>num_ctx 8192</code>, limit 1024 tokenów).
+            </li>
+            <li>
+              Rubryka: kryteria z wagami i opisem dla sędziego. Domyślnie poprawność ×3, kompletność
+              ×2, zwięzłość ×1, jakość polszczyzny ×1.
+            </li>
+            <li>
+              Tryb „Wszystkie naraz” (jedno wywołanie na prompt) albo „Parami” (każda para osobno —
+              więcej wywołań, prostsze porównanie).
+            </li>
+            <li>
+              Ostrzeżenia, np. mały sędzia (na zrzucie), ta sama rodzina co oceniany model, thinking
+              z małym limitem, prompt za długi dla kontekstu.
+            </li>
+            <li>
+              Podgląd promptu sędziego: dokładnie to, co dostanie. Odpowiedzi są anonimowe — A, B, C
+              w kolejności z ziarna („losuj inną” zmienia kolejność).
+            </li>
+          </ul>
+        </div>
+        <div>
+          <div class="use">
+            <h3>Do czego służy</h3>
+            <p>
+              Ocena jakości bez czytania wszystkiego samemu — i nauka, jak robić ją porządnie:
+              anonimizacja, rubryka, wymuszony format, uzasadnienie przed oceną.
+            </p>
+          </div>
+          <div class="note">
+            <h3>Dobrze wiedzieć</h3>
+            <p>
+              Uruchamia się tylko model sędziego — oceniane modele nic nie liczą, ich odpowiedzi są
+              już zapisane w przebiegu. Ustawienia sędziego zostają w przeglądarce i używa ich też
+              Laboratorium.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view">
+      <h2><span class="num">5</span> Sędzia — wynik oceny</h2>
+      <p class="tagline">Po kliknięciu „Oceń przebieg” sędzia ocenia prompt po prompcie.</p>
+      <img class="shot" src="przewodnik/sedzia-wynik.jpg" alt="Wynik oceny sędziego" />
+      <div class="cols">
+        <div>
+          <h3>Co widać po ocenie</h3>
+          <ul>
+            <li>
+              Nagłówek: ustawienia sędziego, ziarno kolejności, liczba udanych werdyktów i ponowień.
+            </li>
+            <li>
+              Tabela konfiguracji: średnia ważona, średnie poszczególnych kryteriów, wygrane, remisy i
+              przegrane; pod nią wykresy.
+            </li>
+            <li>
+              Werdykt dla każdego promptu: która litera to który model, oceny za kryteria, zwycięzca
+              i komentarze sędziego (pisane przed ocenami).
+            </li>
+            <li>
+              „Surowe odpowiedzi sędziego” — każda próba z błędem walidacji, jeśli był. Zły JSON
+              jest ponawiany (do 3 prób) z opisem błędu dopisanym do rozmowy.
+            </li>
+            <li>„Żądanie do sędziego” — pełny JSON z JSON Schema w polu <code>format</code>.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="note" style="margin-top: 0">
+            <h3>Na co uważać</h3>
+            <p>
+              Sędzia też jest modelem językowym i bywa omylny. Na zrzucie dał 9/10 za jakość
+              polszczyzny odpowiedzi z formą „w Nuremberdze” (poprawnie: „w Norymberdze”).
+              „Niespójny” werdykt to taki, w którym wskazany zwycięzca nie ma najwyższej średniej
+              ważonej. Sprawdzaj sędziego w Moich ocenach i w Laboratorium.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Moje oceny -->
+    <section class="view">
+      <h2><span class="num">6</span> Moje oceny <code>/ratings</code></h2>
+      <p class="tagline">Ty oceniasz na ślepo — człowiek jako punkt odniesienia.</p>
+      <img class="shot" src="przewodnik/oceny.jpg" alt="Widok Moje oceny" />
+      <div class="cols">
+        <div>
+          <h3>Co robi</h3>
+          <ul>
+            <li>
+              Pokazuje odpowiedzi na jeden prompt oznaczone literami, w losowej kolejności — bez
+              nazw modeli, statystyk i thinkingu, które mogłyby je zdradzić.
+            </li>
+            <li>Każdą odpowiedź oceniasz w skali 1–10 i zapisujesz.</li>
+            <li>
+              Po zapisaniu odsłaniają się modele i ocena sędziego przy każdej odpowiedzi (na
+              zrzucie).
+            </li>
+            <li>
+              „Zgodność z sędzią”: jak często wskazaliście tego samego zwycięzcę, korelacja Spearmana
+              Twoich i jego ocen, średnia różnica, wykres punktowy i lista największych rozbieżności.
+            </li>
+          </ul>
+        </div>
+        <div>
+          <div class="use">
+            <h3>Do czego służy</h3>
+            <p>
+              Bez Twoich ocen nie wiesz, czy liczby sędziego cokolwiek znaczą. Jeśli zgadzacie się
+              rzadko, sędzia nie nadaje się do tego zadania — albo rubryka mierzy coś innego, niż
+              myślisz.
+            </p>
+          </div>
+          <div class="note">
+            <h3>Na co uważać</h3>
+            <p>
+              Przy kilku ocenionych promptach zgodność to szacunek zgrubny — jedna rozbieżność mocno
+              ją zmienia. Litery w komentarzach sędziego dotyczą jego kolejności, nie Twojej.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Laboratorium -->
+    <section class="view">
+      <h2><span class="num">7</span> Laboratorium <code>/lab</code></h2>
+      <p class="tagline">Eksperymenty, które pokazują, gdzie sędzia się myli.</p>
+      <img class="shot" src="przewodnik/laboratorium.jpg" alt="Widok Laboratorium" />
+      <div class="cols">
+        <div>
+          <h3>Co robi — cztery eksperymenty</h3>
+          <ul>
+            <li>
+              <strong>Bias pozycji:</strong> ocena w zwykłej i odwróconej kolejności — ile werdyktów
+              zmieniło zwycięzcę tylko dlatego, że odpowiedzi zamieniły się miejscami.
+            </li>
+            <li>
+              <strong>Bias długości:</strong> czy dłuższe odpowiedzi dostają wyższe oceny — u
+              sędziego i u Ciebie (bez nowych wywołań).
+            </li>
+            <li>
+              <strong>Stabilność:</strong> kilka ocen przy temperaturze &gt; 0 i dwie kontrolne przy
+              0 — ile w ocenie jest losowania.
+            </li>
+            <li>
+              <strong>Faworyzowanie własnej rodziny:</strong> kilku sędziów ocenia to samo — czy
+              któryś zawyża oceny modelom ze swojej rodziny.
+            </li>
+          </ul>
+        </div>
+        <div>
+          <div class="use">
+            <h3>Do czego służy</h3>
+            <p>
+              Zanim zaufasz liczbom sędziego, sprawdzasz jego znane słabości. Każda karta ma opis
+              „Co mierzy” i „Jak czytać”.
+            </p>
+          </div>
+          <div class="note">
+            <h3>Na co uważać</h3>
+            <p>
+              Eksperyment to kilka pełnych ocen (przycisk podaje liczbę wywołań) — trwa minuty.
+              Ustawienia sędziego bierze z widoku Sędzia. Przy 8 promptach wyniki to ilustracja, nie
+              dowód: jedna zmiana werdyktu to 12,5 punktu procentowego.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. Podsumowanie -->
+    <section class="view">
+      <h2><span class="num">8</span> Podsumowanie <code>/summary</code></h2>
+      <p class="tagline">Jakość i szybkość każdej konfiguracji w jednym miejscu.</p>
+      <img
+        class="shot"
+        style="max-height: 99mm"
+        src="przewodnik/podsumowanie.jpg"
+        alt="Widok Podsumowanie"
+      />
+      <div class="cols">
+        <div>
+          <h3>Co robi</h3>
+          <ul>
+            <li>
+              Dla wybranego przebiegu i oceny sędziego — tabela na konfigurację: ocena sędziego,
+              Twoja ocena, odsetek wygranych, szybkość generowania (tok/s), średni czas odpowiedzi,
+              liczba zakończonych odpowiedzi.
+            </li>
+            <li>Osobny wykres dla każdej miary; wykresy bez danych są ukryte.</li>
+            <li>Linki do Sędziego, Moich ocen, Laboratorium i odpowiedzi tego przebiegu.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="use">
+            <h3>Do czego służy</h3>
+            <p>
+              Końcowa odpowiedź na pytanie „który model albo które ustawienia wybrać” — jakość i
+              koszt czasu obok siebie.
+            </p>
+          </div>
+          <div class="note">
+            <h3>Na co uważać</h3>
+            <p>
+              Gdy sędzia i Ty wskazujecie różnych liderów, zajrzyj do Moich ocen i Laboratorium.
+              Szybkość porównuj tylko w obrębie jednego przebiegu — zależy od tego, co jeszcze było w
+              pamięci.
+            </p>
+          </div>
+        </div>
+      </div>
+      <p class="tagline" style="margin-top: 5mm; font-size: 8.5pt">
+        Zrzuty pochodzą z czystego profilu przeglądarki: gemma3:4b i llama3.2:3b na przykładowym
+        zestawie, sędzia qwen3:8b. „Moja” ocena na zrzucie jest przykładowa.
+      </p>
+    </section>
+  </body>
+</html>

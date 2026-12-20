@@ -73,8 +73,10 @@ kolumny areny i ustawienia sędziego w `localStorage`.
 Eksport i import to pliki JSON — ten sam format dla zestawów i przebiegów; przebieg jedzie razem ze swoimi
 ocenami sędziego, moimi ocenami i eksperymentami.
 
-Opis architektury, plików i testów z diagramami: [docs/architektura.pdf](docs/architektura.pdf)
-(źródło `docs/architektura.html`, PDF generuje `node docs/render-pdf.mjs`).
+Przewodnik po widokach (co robi i do czego służy każda pozycja menu, ze zrzutami):
+[docs/przewodnik.pdf](docs/przewodnik.pdf).
+Opis architektury, plików i testów z diagramami: [docs/architektura.pdf](docs/architektura.pdf).
+Źródła to `docs/*.html`; PDF generuje `node docs/render-pdf.mjs [architektura|przewodnik]`.
 Konwencje projektu: [CLAUDE.md](CLAUDE.md). Wymagania: [SPEC.md](SPEC.md).
 
 ## Eksperymenty do zrobienia
