@@ -21,6 +21,8 @@ export class App {
     { path: '/history', label: 'Historia' },
     { path: '/judge', label: 'Sędzia' },
     { path: '/ratings', label: 'Moje oceny' },
+    { path: '/lab', label: 'Laboratorium' },
+    { path: '/summary', label: 'Podsumowanie' },
   ];
 
   /** Przebieg zestawu trwa także wtedy, gdy oglądasz inny widok. */

@@ -13,6 +13,7 @@
     <div class="actions">
       <a class="button" [routerLink]="['/judge']" [queryParams]="{ run: run.id }">Oceń sędzią</a>
       <a class="button" [routerLink]="['/ratings']" [queryParams]="{ run: run.id }">Oceń sam</a>
+      <a class="button" [routerLink]="['/summary']" [queryParams]="{ run: run.id }">Podsumowanie</a>
       <button type="button" (click)="exportRun()">Eksportuj JSON</button>
       <button type="button" (click)="remove()" [disabled]="inProgress()">Usuń</button>
     </div>

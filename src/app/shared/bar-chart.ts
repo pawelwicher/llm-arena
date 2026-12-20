@@ -3,7 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 export interface BarDatum {
   label: string;
   value: number | null | undefined;
-  /** Indeks serii 0–3 — kolor idzie za kolumną areny, nie za miejscem w rankingu. */
+  /**
+   * Indeks serii 0–3 — kolor idzie za kolumną areny, nie za miejscem w rankingu.
+   * -1 = słupek neutralny (szary): kategoria, która nie jest konfiguracją, np. pozycja A/B.
+   */
   series: number;
 }
 
@@ -11,7 +14,7 @@ export type Better = 'lower' | 'higher' | 'none';
 
 export interface BarRow {
   label: string;
-  series: number;
+  color: string;
   /** Szerokość w % najdłuższego słupka; null = brak danych. */
   width: number | null;
   text: string;
@@ -35,7 +38,7 @@ export function barRows(
     const known = value !== null && value !== undefined;
     return {
       label,
-      series,
+      color: series < 0 ? 'var(--muted)' : `var(--series-${series + 1})`,
       width: known ? (max > 0 ? (value / max) * 100 : 0) : null,
       text: known ? format(value) : '—',
       best: known && value === best,
@@ -62,11 +65,7 @@ export function barRows(
           <span class="label">{{ row.label }}</span>
           <span class="track">
             @if (row.width !== null) {
-              <span
-                class="bar"
-                [style.width.%]="row.width"
-                [style.background]="'var(--series-' + (row.series + 1) + ')'"
-              ></span>
+              <span class="bar" [style.width.%]="row.width" [style.background]="row.color"></span>
             }
           </span>
           <span class="value" [class.best]="row.best">{{ row.text }}</span>

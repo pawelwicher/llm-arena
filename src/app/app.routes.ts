@@ -42,5 +42,15 @@ export const routes: Routes = [
     title: 'Moje oceny · Werdykt',
     loadComponent: () => import('./ratings/ratings-page').then((m) => m.RatingsPage),
   },
+  {
+    path: 'lab',
+    title: 'Laboratorium · Werdykt',
+    loadComponent: () => import('./lab/lab-page').then((m) => m.LabPage),
+  },
+  {
+    path: 'summary',
+    title: 'Podsumowanie · Werdykt',
+    loadComponent: () => import('./summary/summary-page').then((m) => m.SummaryPage),
+  },
   { path: '**', redirectTo: 'models' },
 ];

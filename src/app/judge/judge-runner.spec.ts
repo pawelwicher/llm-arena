@@ -5,8 +5,14 @@ import { StreamEvent } from '../core/ndjson';
 import { ChatRequest } from '../core/ollama-api';
 import { OllamaClient, OllamaError } from '../core/ollama-client';
 import { planJudging } from './anonymize';
-import { CRITERIA, finalChunk, judgeRun, verdictJson } from './judge-fixtures.testing';
-import { JudgeRunner, MAX_ATTEMPTS, runVerdict, VerdictDeps } from './judge-runner';
+import {
+  CRITERIA,
+  finalChunk,
+  judgeEvaluation,
+  judgeRun,
+  verdictJson,
+} from './judge-fixtures.testing';
+import { JudgeRunner, MAX_ATTEMPTS, runVerdict, VerdictDeps, withLive } from './judge-runner';
 import { createEvaluation } from './judge-setup';
 import { evaluationProgress, judgeTotals } from './scoring';
 
@@ -137,5 +143,18 @@ describe('JudgeRunner', () => {
     ]);
     expect(totals[0].avgScore).toBe(9);
     expect(runner.running()).toBe(false);
+  });
+});
+
+describe('withLive', () => {
+  it('replaces stored evaluations with live copies and puts new ones first', () => {
+    const stored = [judgeEvaluation([], { id: 'a' }), judgeEvaluation([], { id: 'b' })];
+    const liveB = judgeEvaluation([], { id: 'b', planned: 5 });
+    const liveC = judgeEvaluation([], { id: 'c' });
+
+    const result = withLive(stored, [liveB, undefined, liveC]);
+
+    expect(result.map((e) => e.id)).toEqual(['c', 'a', 'b']);
+    expect(result[2].planned).toBe(5);
   });
 });

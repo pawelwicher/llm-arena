@@ -27,4 +27,14 @@ describe('barRows', () => {
     const zeros = barRows([{ label: 'a', value: 0, series: 0 }], format, 'lower');
     expect(zeros[0].width).toBe(0);
   });
+
+  it('colours bars by configuration, or grey for neutral categories', () => {
+    const rows = barRows([...data, { label: 'A', value: 1, series: -1 }], format, 'none');
+    expect(rows.map((r) => r.color)).toEqual([
+      'var(--series-1)',
+      'var(--series-2)',
+      'var(--series-3)',
+      'var(--muted)',
+    ]);
+  });
 });

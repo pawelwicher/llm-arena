@@ -24,7 +24,7 @@ import { Database } from '../core/db';
 import { LABELS, planJudging } from './anonymize';
 import { EvaluationView } from './evaluation-view';
 import { requestForUnit, requestLength } from './judge-prompt';
-import { JudgeRunner } from './judge-runner';
+import { JudgeRunner, withLive } from './judge-runner';
 import {
   contextWarning,
   createEvaluation,
@@ -238,10 +238,7 @@ export class JudgePage {
       (e) => e.purpose === 'main',
     );
     const live = this.runner.evaluation();
-    if (!live || live.runId !== runId || live.purpose !== 'main') return stored;
-    return stored.some((e) => e.id === live.id)
-      ? stored.map((e) => (e.id === live.id ? live : e))
-      : [live, ...stored];
+    return withLive(stored, [live?.runId === runId && live.purpose === 'main' ? live : undefined]);
   });
 
   protected readonly evaluationOptions = computed(() =>

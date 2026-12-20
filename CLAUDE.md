@@ -10,6 +10,8 @@ Użytkownik pisze po polsku; odpowiadaj po polsku.
 - `npx ng build` — musi przejść bez błędów i ostrzeżeń.
 - `npx ng test --watch=false` — Vitest (jsdom).
 - `npx prettier --write "src/**/*.{ts,html,css}"` — formatowanie (`.prettierrc`).
+- Edycja `.ts` przy działającym `npm start` przeładowuje stronę i przerywa trwające generowanie lub ocenę
+  (ich stan jest w pamięci serwisów). Nie edytuj `src/`, gdy w przeglądarce coś trwa.
 - Instalacja paczek: globalny npm 10.7.0 użytkownika wywraca się błędem `edgesOut`. Używaj npm 11 dołączonego do Node:
   `node "/c/Program Files/nodejs/node_modules/npm/bin/npm-cli.js" install …` (Git Bash).
 
@@ -56,7 +58,7 @@ src/app/
              transfer.ts     format pliku eksportu (app/version/suites/runs) i walidacja importu ze ścieżką błędu
              sample-suite.ts 8 promptów po polsku (fakt, matematyka, kod, streszczenie, format, kreatywne,
                              podchwytliwe, „nie wiem”) z wzorcami i kryteriami dla sędziego
-  shared/    explain-box.ts („Co tu widać?”), format.ts (liczby i daty po polsku, excerpt), bar-chart.ts,
+  shared/    explain-box.ts („Co tu widać?”), format.ts (liczby i daty po polsku, odmiana `formatCount`, excerpt), bar-chart.ts,
              scatter-chart.ts (SVG, niceTicks), import-button.ts (import pliku → raport), download.ts,
              run-selection.ts (runSelection(): przebiegi z ≥ 2 konfiguracjami, wybór przez ?run=)
   models/    widok Modele
@@ -73,7 +75,9 @@ src/app/
              judge-runner.ts (runVerdict z ponowieniami + serwis root z kolejką ocen), judge-page.*,
              rubric-editor.ts, evaluation-view.ts, verdict-card.ts
   ratings/   agreement.ts (humanWinner, judgeAnswerScores, agreement, humanAverages), ratings-page.*
-  …          kolejne widoki: lab/, summary/
+  lab/       bias-analysis.ts (positionBias, lengthBias, stability, familyBias — czyste funkcje na zapisanych
+             ocenach), lab-results.ts (widoki wyników), lab-page.* (/lab?run=: uruchamianie eksperymentów)
+  summary/   summary.ts (summarize: sędzia + moje oceny + szybkość na konfigurację), summary-page.*
 ```
 
 Wykresy: kolory kolumn to `--series-1..4` w `src/styles.css` (paleta sprawdzona walidatorem CVD dla jasnego
@@ -160,6 +164,23 @@ Etap 5:
 - Ocena sędziego odpowiedzi = średnia ważona; przy parach średnia ze wszystkich par z tą odpowiedzią.
 - Zgodność co do zwycięzcy liczona na werdyktach (przy parach — na parach); remis musi się zgadzać dokładnie.
 
+Etap 6:
+- Eksperyment = `LabExperiment` (rodzaj + id ocen) + zwykłe oceny sędziego z `purpose: 'lab'` i `variant`.
+  Wyniku nie zapisujemy — liczy go czysta funkcja z `bias-analysis.ts` na zapisanych ocenach.
+- Pozycja: dwie oceny z tym samym `orderSeed`, druga z `reversed` (dokładne odwrócenie, nie nowe losowanie).
+  Werdykty łączone po `promptId` + posortowanych `configIds`.
+- Długość: bez nowych wywołań. Spearman długości treści (znaki) z oceną sędziego i z moją oceną + udział wygranych
+  najdłuższej odpowiedzi wobec oczekiwanego.
+- Stabilność: N ocen przy temperature T z `seed` 1..N + dwie kontrolne przy 0 (seed 1 i 2), kolejność ta sama.
+  Miary: SD oceny odpowiedzi (n−1), ten sam zwycięzca we wszystkich powtórzeniach, identyczny tekst kontroli.
+- Rodzina: każdy sędzia ocenia ten sam przebieg w tej samej kolejności. Preferencja = średnie odchylenie od średniej
+  sędziów dla własnej rodziny − dla pozostałych (odejmuje ogólną surowość sędziego). Sędzia z thinkingiem dostaje
+  `think: false`, reszta ustawień jak w widoku Sędzia.
+- Wykres słupkowy zaczyna się od 0 — wartości ujemne (odchylenia) tylko w tabeli. Kategorie, które nie są
+  konfiguracjami (pozycje A/B), mają `series: -1` = neutralny szary.
+- Przerwany eksperyment (np. po przeładowaniu strony) widać jako „kompletne oceny x z y”; liczy się z tego, co zapisano.
+- Podsumowanie: jeden wykres na miarę (różne jednostki nie dzielą osi); ocena sędziego tylko z ocen `purpose: 'main'`.
+
 ## Zależności
 
 Runtime: tylko `idb` 8. Dev: to, co dał `ng new`, plus `fake-indexeddb` 6 (testy IndexedDB) i
@@ -192,5 +213,5 @@ Każdy etap: `ng build` bez błędów → zielone `ng test` → prettier → com
 3. ✅ Zestawy, IndexedDB, historia, porównanie przebiegów, eksport/import, przykładowy zestaw.
 4. ✅ Sędzia: rubryka, anonimizacja, JSON Schema, walidacja i ponowienia, listwise/pairwise, ostrzeżenia, podgląd promptu.
 5. ✅ Moje oceny na ślepo i metryki zgodności.
-6. Laboratorium biasów i podsumowanie.
+6. ✅ Laboratorium biasów i podsumowanie.
 7. E2E, przegląd ramek „Co tu widać?”, README z eksperymentami, porządki.

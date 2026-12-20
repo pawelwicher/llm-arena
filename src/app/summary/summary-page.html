@@ -1,0 +1,114 @@
+<h1>Podsumowanie</h1>
+
+<app-explain-box>
+  <p>
+    Jedna tabela z trzech źródeł: oceny sędziego, twoich ocen na ślepo i pomiarów szybkości z
+    przebiegu. Średnie oceny liczą się tylko z odpowiedzi, które ktoś ocenił; odsetek wygranych — z
+    udanych werdyktów (remis nie jest wygraną).
+  </p>
+  <p>
+    Gdy ocena sędziego i twoja wskazują różnych liderów, zajrzyj do widoku Moje oceny (największe
+    rozbieżności) i do Laboratorium — może to bias pozycji albo długości, a nie różnica jakości.
+    Szybkość zależy od sprzętu i od tego, co jeszcze było w VRAM: porównuj ją tylko w obrębie
+    jednego przebiegu.
+  </p>
+</app-explain-box>
+
+@if (runs.error(); as error) {
+  <p class="error">Nie udało się odczytać przebiegów: {{ error }}</p>
+}
+
+<section class="card">
+  <h2>Przebieg</h2>
+  @if (runs.options().length === 0 && !runs.loading()) {
+    <p class="muted">
+      Nie ma przebiegu z co najmniej dwiema konfiguracjami. Uruchom zestaw w
+      <a routerLink="/suites">Zestawach</a>.
+    </p>
+  } @else {
+    <div class="pickers">
+      <label>
+        Przebieg
+        <select (change)="runs.select(value($event))">
+          @for (option of runs.options(); track option.id) {
+            <option [value]="option.id" [selected]="option.id === selectedRun()?.id">
+              {{ option.label }}
+            </option>
+          }
+        </select>
+      </label>
+      <label>
+        Ocena sędziego
+        <select
+          (change)="evaluationId.set(value($event))"
+          [disabled]="evaluationOptions().length === 0"
+        >
+          @for (option of evaluationOptions(); track option.id) {
+            <option [value]="option.id" [selected]="option.id === evaluationId()">
+              {{ option.label }}
+            </option>
+          } @empty {
+            <option>brak — oceń przebieg w widoku Sędzia</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (selectedRun(); as run) {
+      <p class="muted links">
+        Ocenione przeze mnie prompty: {{ ratedPrompts() }} z {{ run.prompts.length }} ·
+        <a routerLink="/judge" [queryParams]="{ run: run.id }">Sędzia</a> ·
+        <a routerLink="/ratings" [queryParams]="{ run: run.id }">Moje oceny</a> ·
+        <a routerLink="/lab" [queryParams]="{ run: run.id }">Laboratorium</a> ·
+        <a [routerLink]="['/history', run.id]">Odpowiedzi</a>
+      </p>
+    }
+  }
+</section>
+
+@if (rows().length > 0) {
+  <section class="card">
+    <h2>Konfiguracje</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Konfiguracja</th>
+            <th class="num">Ocena sędziego</th>
+            <th class="num">Moja ocena</th>
+            <th class="num">Wygrane</th>
+            <th class="num" title="Suma tokenów / suma czasu generowania">Generowanie</th>
+            <th class="num">Średni czas odpowiedzi</th>
+            <th class="num" title="Zakończone przez model / zaplanowane">Odpowiedzi</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>
+                <span class="swatch" [style.background]="row.color"></span>
+                <strong>{{ row.name }}</strong>
+                <span class="muted settings">{{ row.settings }}</span>
+              </td>
+              <td class="num">{{ row.judge }}</td>
+              <td class="num">{{ row.human }}</td>
+              <td class="num">{{ row.wins }}</td>
+              <td class="num">{{ row.tps }}</td>
+              <td class="num">{{ row.wall }}</td>
+              <td class="num">{{ row.answers }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="charts">
+      @for (chart of charts(); track chart.title) {
+        <app-bar-chart
+          [title]="chart.title"
+          [data]="chart.data"
+          [format]="chart.format"
+          [better]="chart.better"
+        />
+      }
+    </div>
+  </section>
+}

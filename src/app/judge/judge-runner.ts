@@ -76,6 +76,24 @@ export async function runVerdict(
   };
 }
 
+/**
+ * Oceny z bazy uzupełnione o wersje z wykonawcy: ta sama ocena zastępuje starszą migawkę z bazy,
+ * nowa (jeszcze nieodczytana z bazy) trafia na początek listy.
+ */
+export function withLive(
+  stored: readonly JudgeEvaluation[],
+  live: readonly (JudgeEvaluation | undefined)[],
+): JudgeEvaluation[] {
+  let result = [...stored];
+  for (const evaluation of live) {
+    if (!evaluation) continue;
+    result = result.some((e) => e.id === evaluation.id)
+      ? result.map((e) => (e.id === evaluation.id ? evaluation : e))
+      : [evaluation, ...result];
+  }
+  return result;
+}
+
 export interface LiveVerdict {
   evaluationId: string;
   unit: VerdictUnit;
@@ -100,6 +118,8 @@ export class JudgeRunner {
   readonly running = signal(false);
   /** Pozycja w kolejce: która ocena z ilu. */
   readonly queue = signal({ index: 0, total: 0 });
+  /** Oceny z bieżącej kolejki, które już się skończyły (laboratorium pokazuje je przed odświeżeniem bazy). */
+  readonly finished = signal<JudgeEvaluation[]>([]);
   readonly saveError = signal<string | undefined>(undefined);
 
   async start(run: Run, evaluations: JudgeEvaluation[]): Promise<void> {
@@ -108,6 +128,7 @@ export class JudgeRunner {
     const signal = this.controller.signal;
     this.running.set(true);
     this.saveError.set(undefined);
+    this.finished.set([]);
     try {
       for (const [index, evaluation] of evaluations.entries()) {
         if (signal.aborted) break;
@@ -128,6 +149,8 @@ export class JudgeRunner {
           this.evaluation.update((e) => e && { ...e, verdicts: [...e.verdicts, verdict] });
           await this.save();
         }
+        const done = this.evaluation();
+        if (done) this.finished.update((list) => [...list, done]);
       }
     } finally {
       this.live.set(undefined);

@@ -27,6 +27,18 @@ export function formatInteger(value: number): string {
   return number(value, 0);
 }
 
+const pluralRules = new Intl.PluralRules('pl-PL');
+
+/** Liczba z rzeczownikiem w dobrej formie: 1 wywołanie, 2 wywołania, 5 wywołań, 22 wywołania. */
+export function formatCount(
+  count: number,
+  forms: { one: string; few: string; many: string },
+): string {
+  const category = pluralRules.select(count);
+  const form = category === 'one' ? forms.one : category === 'few' ? forms.few : forms.many;
+  return `${number(count, 0)} ${form}`;
+}
+
 export function formatPercent(fraction: number): string {
   return `${number(fraction * 100, 0)}%`;
 }

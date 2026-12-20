@@ -1,4 +1,5 @@
 import { Run } from '../core/domain';
+import { mean, sum } from '../core/math';
 import { resultStats } from '../core/generation';
 import { LARGE_LOAD_MS } from '../arena/load-analysis';
 
@@ -39,12 +40,4 @@ export function configTotals(run: Run): ConfigTotals[] {
       wallMs: sum(generations.map((g) => g.wallMs ?? 0)),
     };
   });
-}
-
-function sum(values: number[]): number {
-  return values.reduce((total, value) => total + value, 0);
-}
-
-function mean(values: number[]): number | undefined {
-  return values.length > 0 ? sum(values) / values.length : undefined;
 }

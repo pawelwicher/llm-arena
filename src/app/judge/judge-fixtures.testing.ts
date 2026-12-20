@@ -1,5 +1,5 @@
 import { createColumn } from '../core/column-config';
-import { Criterion, Generation, Run } from '../core/domain';
+import { Criterion, Generation, JudgeEvaluation, JudgeVerdict, Run } from '../core/domain';
 import { StreamEvent } from '../core/ndjson';
 import { ChatChunk } from '../core/ollama-api';
 
@@ -86,4 +86,54 @@ export function finalChunk(content: string, doneReason = 'stop'): StreamEvent {
     eval_duration: 1e8,
   };
   return { type: 'chunk', raw: JSON.stringify(chunk), chunk };
+}
+
+/**
+ * Udany werdykt: kolejność kluczy `scores` = kolejność pokazana sędziemu. Ta sama liczba punktów
+ * w obu kryteriach, więc średnia ważona = podana ocena.
+ */
+export function okVerdict(
+  promptId: string,
+  scores: Record<string, number>,
+  winner: string,
+  content = '',
+): JudgeVerdict {
+  const configIds = Object.keys(scores);
+  return {
+    promptId,
+    configIds,
+    labels: {},
+    request: { model: 'judge', messages: [] },
+    attempts: [{ content, thinking: '' }],
+    status: 'ok',
+    result: {
+      comments: Object.fromEntries(configIds.map((id) => [id, `o ${id}`])),
+      scores: Object.fromEntries(
+        configIds.map((id) => [id, { poprawnosc: scores[id], zwiezlosc: scores[id] }]),
+      ),
+      comparison: '',
+      winner,
+    },
+  };
+}
+
+export function judgeEvaluation(
+  verdicts: JudgeVerdict[],
+  overrides: Partial<JudgeEvaluation> = {},
+): JudgeEvaluation {
+  return {
+    id: 'e',
+    runId: 'run-1',
+    createdAt: '',
+    purpose: 'main',
+    judge: { model: 'judge', family: 'f', parameterSize: '4B', options: {} },
+    families: {},
+    criteria: CRITERIA,
+    mode: 'listwise',
+    orderSeed: 1,
+    reversed: false,
+    planned: verdicts.length,
+    verdicts,
+    ...overrides,
+  };
 }

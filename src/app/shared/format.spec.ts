@@ -1,5 +1,6 @@
 import {
   excerpt,
+  formatCount,
   formatBytes,
   formatDateTime,
   formatExpiry,
@@ -46,5 +47,17 @@ describe('format', () => {
   it('shortens text to one line', () => {
     expect(excerpt('Ala\n  ma   kota', 20)).toBe('Ala ma kota');
     expect(excerpt('abcdefghij', 5)).toBe('abcd…');
+  });
+
+  it('picks the Polish plural form', () => {
+    const forms = { one: 'wywołanie', few: 'wywołania', many: 'wywołań' };
+    expect([1, 2, 5, 12, 22, 25].map((n) => formatCount(n, forms))).toEqual([
+      '1 wywołanie',
+      '2 wywołania',
+      '5 wywołań',
+      '12 wywołań',
+      '22 wywołania',
+      '25 wywołań',
+    ]);
   });
 });

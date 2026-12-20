@@ -1,44 +1,9 @@
-import { HumanRating, JudgeEvaluation, JudgeVerdict } from '../core/domain';
-import { CRITERIA } from '../judge/judge-fixtures.testing';
+import { HumanRating, JudgeVerdict } from '../core/domain';
+import {
+  judgeEvaluation as evaluation,
+  okVerdict as verdict,
+} from '../judge/judge-fixtures.testing';
 import { agreement, humanAverages, humanWinner, judgeAnswerScores } from './agreement';
-
-/** Werdykt z jedną oceną na odpowiedź (te same punkty w obu kryteriach = ta sama średnia ważona). */
-function verdict(promptId: string, scores: Record<string, number>, winner: string): JudgeVerdict {
-  const configIds = Object.keys(scores);
-  return {
-    promptId,
-    configIds,
-    labels: {},
-    request: { model: 'judge', messages: [] },
-    attempts: [],
-    status: 'ok',
-    result: {
-      comments: Object.fromEntries(configIds.map((id) => [id, `o ${id}`])),
-      scores: Object.fromEntries(
-        configIds.map((id) => [id, { poprawnosc: scores[id], zwiezlosc: scores[id] }]),
-      ),
-      comparison: '',
-      winner,
-    },
-  };
-}
-
-function evaluation(verdicts: JudgeVerdict[]): JudgeEvaluation {
-  return {
-    id: 'e',
-    runId: 'r',
-    createdAt: '',
-    purpose: 'main',
-    judge: { model: 'judge', family: 'f', parameterSize: '4B', options: {} },
-    families: {},
-    criteria: CRITERIA,
-    mode: 'listwise',
-    orderSeed: 1,
-    reversed: false,
-    planned: verdicts.length,
-    verdicts,
-  };
-}
 
 function rating(promptId: string, scores: Record<string, number>): HumanRating {
   return { id: `r:${promptId}`, runId: 'r', promptId, labels: {}, scores, ratedAt: '' };
