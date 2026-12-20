@@ -9,7 +9,7 @@ import {
   resource,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { ArenaStore } from '../arena/arena-store';
 import { Criterion, JudgeMode } from '../core/domain';
 import { randomSeed } from '../core/math';
@@ -17,6 +17,7 @@ import { isChatModel, thinkOptions } from '../core/model-facts';
 import { ThinkValue } from '../core/ollama-api';
 import { errorMessage, OllamaClient, streamingBody } from '../core/ollama-client';
 import { ExplainBox } from '../shared/explain-box';
+import { runSelection } from '../shared/run-selection';
 import { formatDateTime } from '../shared/format';
 import { SuiteRunner } from '../suites/suite-runner';
 import { Database } from '../core/db';
@@ -89,7 +90,6 @@ export class JudgePage {
 
   private readonly db = inject(Database);
   private readonly ollama = inject(OllamaClient);
-  private readonly router = inject(Router);
   protected readonly runner = inject(JudgeRunner);
   private readonly suiteRunner = inject(SuiteRunner);
   private readonly arena = inject(ArenaStore);
@@ -103,28 +103,8 @@ export class JudgePage {
 
   // --- przebieg ---
 
-  private readonly runs = resource({ loader: () => this.db.listRuns() });
-  protected readonly runsError = computed(() => this.runs.error()?.message);
-
-  /** Sędzia porównuje odpowiedzi — przebieg musi mieć co najmniej dwie konfiguracje. */
-  protected readonly runOptions = computed(() =>
-    (this.runs.hasValue() ? this.runs.value() : [])
-      .filter((run) => run.configs.length >= 2)
-      .map((run) => ({
-        id: run.id,
-        label: `${run.name} · ${formatDateTime(run.createdAt)} · ${run.configs.map((c) => c.model).join(' / ')}`,
-        run,
-      })),
-  );
-
-  protected readonly selectedRun = computed(() => {
-    const options = this.runOptions();
-    return (options.find((o) => o.id === this.run()) ?? options[0])?.run;
-  });
-
-  protected selectRun(id: string): void {
-    void this.router.navigate([], { queryParams: { run: id }, replaceUrl: true });
-  }
+  protected readonly runs = runSelection(() => this.run());
+  protected readonly selectedRun = this.runs.selected;
 
   // --- modele ---
 

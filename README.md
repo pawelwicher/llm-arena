@@ -58,6 +58,7 @@ src/app/arena/    widok Arena (2–4 kolumny, po kolei/równolegle, Stop, statys
 src/app/suites/   widok Zestawy (edycja zestawów, uruchamianie na kolumnach areny, postęp na żywo)
 src/app/history/  Historia przebiegów, szczegóły przebiegu, porównanie dwóch przebiegów
 src/app/judge/    Sędzia: rubryka, anonimizacja, JSON Schema, walidacja z ponowieniami, listwise/pairwise
+src/app/ratings/  Moje oceny na ślepo i zgodność z sędzią (zwycięzca, Spearman, rozbieżności)
 ```
 
 Zestawy, przebiegi i oceny są w IndexedDB przeglądarki (baza `werdykt`), kolumny areny i ustawienia sędziego

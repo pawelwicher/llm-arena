@@ -12,6 +12,7 @@
     <h1>{{ run.name }}</h1>
     <div class="actions">
       <a class="button" [routerLink]="['/judge']" [queryParams]="{ run: run.id }">Oceń sędzią</a>
+      <a class="button" [routerLink]="['/ratings']" [queryParams]="{ run: run.id }">Oceń sam</a>
       <button type="button" (click)="exportRun()">Eksportuj JSON</button>
       <button type="button" (click)="remove()" [disabled]="inProgress()">Usuń</button>
     </div>

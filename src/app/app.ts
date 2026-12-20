@@ -20,6 +20,7 @@ export class App {
     { path: '/suites', label: 'Zestawy' },
     { path: '/history', label: 'Historia' },
     { path: '/judge', label: 'Sędzia' },
+    { path: '/ratings', label: 'Moje oceny' },
   ];
 
   /** Przebieg zestawu trwa także wtedy, gdy oglądasz inny widok. */

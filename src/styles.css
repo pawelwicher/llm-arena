@@ -178,6 +178,16 @@ table.compact td {
   margin-bottom: 0.75rem;
 }
 
+.section-head > h2 {
+  flex: none;
+}
+
+.section-head select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
 .muted {
   color: var(--muted);
 }

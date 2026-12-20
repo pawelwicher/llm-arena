@@ -1,0 +1,257 @@
+<h1>Moje oceny</h1>
+
+<app-explain-box>
+  <p>
+    <strong>Ocena na ślepo:</strong> widzisz tylko treść odpowiedzi oznaczonych literami, w losowej
+    kolejności — bez nazw modeli, statystyk i thinkingu, które mogłyby je zdradzić. Modele i oceny
+    sędziego odsłaniają się dopiero po zapisaniu, żeby nie sugerować ci wyniku.
+  </p>
+  <p>
+    <strong>Zgodność co do zwycięzcy</strong> to odsetek werdyktów sędziego, w których wskazałeś
+    tego samego zwycięzcę (remis też musi się zgadzać). <strong>Spearman ρ</strong> porównuje
+    kolejność, nie wartości: ρ = 1 znaczy, że sędzia układa odpowiedzi tak jak ty, nawet jeśli
+    punktuje hojniej; 0 — brak związku, wartości ujemne — odwrotna kolejność. Przy kilkunastu
+    odpowiedziach to szacunek zgrubny: pojedyncza rozbieżność mocno go zmienia.
+  </p>
+</app-explain-box>
+
+@if (runs.error(); as error) {
+  <p class="error">Nie udało się odczytać przebiegów: {{ error }}</p>
+}
+
+<section class="card">
+  <h2>Przebieg</h2>
+  @if (runs.options().length === 0 && !runs.loading()) {
+    <p class="muted">
+      Nie ma przebiegu z co najmniej dwiema konfiguracjami. Uruchom zestaw w
+      <a routerLink="/suites">Zestawach</a>.
+    </p>
+  } @else {
+    <select aria-label="Przebieg" (change)="runs.select(value($event))">
+      @for (option of runs.options(); track option.id) {
+        <option [value]="option.id" [selected]="option.id === selectedRun()?.id">
+          {{ option.label }}
+        </option>
+      }
+    </select>
+    <p class="muted progress">
+      Ocenione prompty: {{ ratedCount() }} z {{ tabs().length }}. Pomijamy prompty z mniej niż
+      dwiema odpowiedziami zakończonymi przez model.
+    </p>
+  }
+</section>
+
+@if (current(); as current) {
+  <section class="card">
+    <div class="section-head">
+      <h2>Ocena na ślepo</h2>
+      <div class="tabs" role="tablist" aria-label="Prompty">
+        @for (tab of tabs(); track tab.promptId) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="tab.promptId === promptId()"
+            [class.active]="tab.promptId === promptId()"
+            [title]="tab.rated ? 'Oceniony' : 'Do oceny'"
+            (click)="promptId.set(tab.promptId)"
+          >
+            {{ tab.label }}{{ tab.rated ? ' ✓' : '' }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <p class="prompt-label muted">Prompt {{ current.number }}</p>
+    <pre class="prompt">{{ current.prompt.text }}</pre>
+    @if (current.prompt.system) {
+      <p class="muted"><strong>System prompt promptu:</strong> {{ current.prompt.system }}</p>
+    }
+    @if (current.prompt.reference || current.prompt.criteria) {
+      <details>
+        <summary>Odpowiedź wzorcowa i kryteria</summary>
+        @if (current.prompt.reference) {
+          <pre>{{ current.prompt.reference }}</pre>
+        }
+        @if (current.prompt.criteria) {
+          <p>{{ current.prompt.criteria }}</p>
+        }
+      </details>
+    }
+
+    <div class="answers">
+      @for (answer of current.answers; track answer.configId) {
+        <article class="answer">
+          <header>
+            <strong>Odpowiedź {{ answer.label }}</strong>
+            @if (current.rating) {
+              <span class="reveal">
+                <span class="swatch" [style.background]="answer.color"></span>
+                {{ answer.model }}
+              </span>
+            }
+          </header>
+          <pre class="content">{{ answer.content || '(pusta odpowiedź)' }}</pre>
+          <div
+            class="scale"
+            role="radiogroup"
+            [attr.aria-label]="'Ocena odpowiedzi ' + answer.label"
+          >
+            @for (n of scale; track n) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="answer.score === n"
+                [class.active]="answer.score === n"
+                [disabled]="!!current.rating"
+                (click)="setScore(answer.configId, n)"
+              >
+                {{ n }}
+              </button>
+            }
+          </div>
+          @if (current.rating && answer.judge; as judge) {
+            <p class="judge">
+              <strong>Sędzia: {{ judge.score }}</strong> · moja: {{ answer.score }} —
+              {{ judge.comment }}
+            </p>
+          }
+        </article>
+      }
+    </div>
+
+    @if (current.rating) {
+      <div class="after">
+        <span class="muted">Oceniono {{ current.ratedAt }}.</span>
+        @if (ratedCount() < tabs().length) {
+          <button type="button" class="primary" (click)="nextUnrated()">
+            Następny nieoceniony →
+          </button>
+        }
+        <button type="button" (click)="rateAgain()">Oceń od nowa</button>
+      </div>
+    } @else {
+      <div class="after">
+        <button type="button" class="primary" (click)="save()" [disabled]="!current.complete">
+          Zapisz i odsłoń modele
+        </button>
+        @if (!current.complete) {
+          <span class="muted">Oceń każdą odpowiedź w skali 1–10.</span>
+        }
+      </div>
+    }
+    @if (saveError(); as error) {
+      <p class="error">{{ error }}</p>
+    }
+  </section>
+}
+
+@if (selectedRun(); as run) {
+  <section class="card">
+    <div class="section-head">
+      <h2>Zgodność z sędzią</h2>
+      @if (evaluationOptions().length > 0) {
+        <select aria-label="Ocena sędziego" (change)="selectEvaluation(value($event))">
+          @for (option of evaluationOptions(); track option.id) {
+            <option [value]="option.id" [selected]="option.id === judgeEvaluation()?.id">
+              {{ option.label }}
+            </option>
+          }
+        </select>
+      }
+    </div>
+    @if (!judgeEvaluation()) {
+      <p class="muted">
+        Ten przebieg nie ma jeszcze oceny sędziego.
+        <a routerLink="/judge" [queryParams]="{ run: run.id }">Oceń go sędzią →</a>
+      </p>
+    } @else if (agreement(); as result) {
+      @if (result.pairCount === 0) {
+        <p class="muted">Oceń co najmniej jeden prompt, żeby porównać się z sędzią.</p>
+      } @else {
+        <div class="tiles">
+          <div class="tile">
+            <span class="muted">Zgodność co do zwycięzcy</span>
+            <strong>{{ result.winnerText }}</strong>
+          </div>
+          <div class="tile">
+            <span class="muted">Spearman ρ (odpowiedzi: {{ result.pairCount }})</span>
+            <strong>{{ result.spearmanText }}</strong>
+          </div>
+          <div class="tile">
+            <span class="muted">Średnia różnica ocen</span>
+            <strong>{{ result.meanDiffText }} pkt</strong>
+          </div>
+        </div>
+
+        <app-scatter-chart
+          title="Moja ocena a ocena sędziego"
+          xLabel="moja ocena"
+          yLabel="ocena sędziego (ważona)"
+          [points]="result.points"
+          [series]="result.series"
+          [xDomain]="[1, 10]"
+          [yDomain]="[1, 10]"
+          [showDiagonal]="true"
+        />
+
+        <h3>Największe rozbieżności</h3>
+        <p class="muted note">
+          Litery w komentarzach sędziego oznaczają kolejność, w jakiej on widział odpowiedzi — nie
+          twoją.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Prompt</th>
+                <th>Model</th>
+                <th class="num">Moja</th>
+                <th class="num">Sędzia</th>
+                <th class="num" title="Sędzia − moja">Różnica</th>
+                <th>Komentarz sędziego</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of result.disagreements; track $index) {
+                <tr>
+                  <td>{{ row.prompt }}</td>
+                  <td class="nowrap">{{ row.model }}</td>
+                  <td class="num">{{ row.human }}</td>
+                  <td class="num">{{ row.judge }}</td>
+                  <td class="num">{{ row.diff }}</td>
+                  <td class="comment">{{ row.comment }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <details>
+          <summary>Zwycięzcy werdykt po werdykcie ({{ result.winners.length }})</summary>
+          <table>
+            <thead>
+              <tr>
+                <th>Prompt</th>
+                <th>Porównane</th>
+                <th>Mój zwycięzca</th>
+                <th>Sędziego</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of result.winners; track $index) {
+                <tr>
+                  <td>{{ row.prompt }}</td>
+                  <td>{{ row.compared }}</td>
+                  <td>{{ row.human }}</td>
+                  <td>{{ row.judge }}</td>
+                  <td [class.warn]="!row.agree">{{ row.agree ? 'zgodne' : 'różne' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </details>
+      }
+    }
+  </section>
+}

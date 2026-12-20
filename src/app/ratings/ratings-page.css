@@ -1,0 +1,148 @@
+:host {
+  display: block;
+  max-width: 78rem;
+}
+
+.progress {
+  margin: 0.5rem 0 0;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tabs button {
+  min-width: 2.4rem;
+  padding: 0.15rem 0.5rem;
+}
+
+.tabs button.active,
+.scale button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.prompt-label {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+pre.prompt {
+  font-family: inherit;
+  font-size: 1rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.answer {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.answer header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.reveal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+pre.content {
+  font-family: inherit;
+  max-height: 22rem;
+  overflow: auto;
+  flex: 1;
+}
+
+.scale {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.scale button {
+  flex: 1;
+  padding: 0.2rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.scale button:disabled {
+  opacity: 1;
+}
+
+.scale button:disabled:not(.active) {
+  color: var(--muted);
+}
+
+.judge {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.after {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.9rem;
+  min-width: 12rem;
+}
+
+.tile strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.note {
+  margin: -0.25rem 0 0.5rem;
+  font-size: 0.85rem;
+}
+
+.comment {
+  max-width: 40ch;
+  font-size: 0.88rem;
+}

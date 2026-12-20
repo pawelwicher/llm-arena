@@ -19,7 +19,7 @@
   </p>
 </app-explain-box>
 
-@if (runsError(); as error) {
+@if (runs.error(); as error) {
   <p class="error">Nie udało się odczytać przebiegów: {{ error }}</p>
 }
 @if (modelsError(); as error) {
@@ -28,14 +28,18 @@
 
 <section class="card">
   <h2>Przebieg do oceny</h2>
-  @if (runOptions().length === 0) {
+  @if (runs.options().length === 0 && !runs.loading()) {
     <p class="muted">
       Nie ma przebiegu z co najmniej dwiema konfiguracjami. Uruchom zestaw w
       <a routerLink="/suites">Zestawach</a> albo zapisz rundę areny.
     </p>
   } @else {
-    <select aria-label="Przebieg" (change)="selectRun(value($event))" [disabled]="runner.running()">
-      @for (option of runOptions(); track option.id) {
+    <select
+      aria-label="Przebieg"
+      (change)="runs.select(value($event))"
+      [disabled]="runner.running()"
+    >
+      @for (option of runs.options(); track option.id) {
         <option [value]="option.id" [selected]="option.id === selectedRun()?.id">
           {{ option.label }}
         </option>

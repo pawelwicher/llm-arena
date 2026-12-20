@@ -57,7 +57,8 @@ src/app/
              sample-suite.ts 8 promptów po polsku (fakt, matematyka, kod, streszczenie, format, kreatywne,
                              podchwytliwe, „nie wiem”) z wzorcami i kryteriami dla sędziego
   shared/    explain-box.ts („Co tu widać?”), format.ts (liczby i daty po polsku, excerpt), bar-chart.ts,
-             import-button.ts (import pliku → raport), download.ts (pobranie JSON-a)
+             scatter-chart.ts (SVG, niceTicks), import-button.ts (import pliku → raport), download.ts,
+             run-selection.ts (runSelection(): przebiegi z ≥ 2 konfiguracjami, wybór przez ?run=)
   models/    widok Modele
   arena/     arena-store.ts (serwis root: kolumny, runda, po kolei/równolegle, Stop, saveRound → Run),
              load-analysis.ts (warm/cold/reload), column-editor.ts,
@@ -71,7 +72,8 @@ src/app/
              (ustawienia w localStorage, ostrzeżenia, createEvaluation), scoring.ts (judgeTotals, niespójność),
              judge-runner.ts (runVerdict z ponowieniami + serwis root z kolejką ocen), judge-page.*,
              rubric-editor.ts, evaluation-view.ts, verdict-card.ts
-  …          kolejne widoki: ratings/, lab/, summary/
+  ratings/   agreement.ts (humanWinner, judgeAnswerScores, agreement, humanAverages), ratings-page.*
+  …          kolejne widoki: lab/, summary/
 ```
 
 Wykresy: kolory kolumn to `--series-1..4` w `src/styles.css` (paleta sprawdzona walidatorem CVD dla jasnego
@@ -151,6 +153,13 @@ Etap 4:
 - Arena, zestaw i sędzia wzajemnie się blokują (strony sprawdzają `running()` pozostałych serwisów).
 - Pliki `*.testing.ts` = dane testowe współdzielone przez specy (wyłączone z `tsconfig.app.json`).
 
+Etap 5:
+- Moja kolejność na ślepo ma osobne, niezapisywane ziarno (losowane przy wejściu na stronę); zapisana ocena
+  pamięta etykiety, które widziałem. Na ślepo widać tylko treść — bez modelu, statystyk i thinkingu.
+- Oceny sędziego przy odpowiedzi pokazują się dopiero po zapisaniu mojej oceny.
+- Ocena sędziego odpowiedzi = średnia ważona; przy parach średnia ze wszystkich par z tą odpowiedzią.
+- Zgodność co do zwycięzcy liczona na werdyktach (przy parach — na parach); remis musi się zgadzać dokładnie.
+
 ## Zależności
 
 Runtime: tylko `idb` 8. Dev: to, co dał `ng new`, plus `fake-indexeddb` 6 (testy IndexedDB) i
@@ -182,6 +191,6 @@ Każdy etap: `ng build` bez błędów → zielone `ng test` → prettier → com
 2. ✅ Arena: kolumny 2–4, parametry, tryby po kolei/równolegle, Stop, thinking, surowe dane, wykresy, ostrzeżenie o przeładowaniu.
 3. ✅ Zestawy, IndexedDB, historia, porównanie przebiegów, eksport/import, przykładowy zestaw.
 4. ✅ Sędzia: rubryka, anonimizacja, JSON Schema, walidacja i ponowienia, listwise/pairwise, ostrzeżenia, podgląd promptu.
-5. Moje oceny na ślepo i metryki zgodności.
+5. ✅ Moje oceny na ślepo i metryki zgodności.
 6. Laboratorium biasów i podsumowanie.
 7. E2E, przegląd ramek „Co tu widać?”, README z eksperymentami, porządki.
