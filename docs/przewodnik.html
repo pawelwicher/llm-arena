@@ -2,7 +2,7 @@
 <html lang="pl">
   <head>
     <meta charset="utf-8" />
-    <title>Werdykt — przewodnik po widokach</title>
+    <title>Werdykt — przewodnik po zakładkach</title>
     <style>
       @page {
         size: A4;
@@ -177,94 +177,72 @@
     </style>
   </head>
   <body>
-    <h1>Werdykt — przewodnik po widokach</h1>
+    <h1>Werdykt — przewodnik po zakładkach</h1>
     <p class="lead">
-      Co robi i do czego służy każda pozycja menu: Modele, Arena, Zestawy, Historia, Sędzia, Moje
-      oceny, Laboratorium, Podsumowanie.
+      Co robi i do czego służy każda z czterech zakładek: Modele, Arena, Sędzia, Eksperymenty.
     </p>
 
-    <h3>Jak widoki się łączą</h3>
+    <h3>Cztery niezależne zakładki</h3>
     <figure>
-      <svg viewBox="0 0 680 178" role="img" aria-label="Kolejność pracy w aplikacji">
+      <svg viewBox="0 0 680 150" role="img" aria-label="Cztery zakładki rozmawiają z Ollamą">
         <defs>
           <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0 0 L10 5 L0 10 z" fill="#6b7684" />
           </marker>
         </defs>
-        <rect class="box" x="0" y="66" width="92" height="46" rx="6" />
-        <text class="t" x="46" y="86" text-anchor="middle">Modele</text>
-        <text class="m" x="46" y="101" text-anchor="middle">poznaj modele</text>
+        <rect class="box" x="0" y="6" width="155" height="50" rx="6" />
+        <text class="t" x="77" y="27" text-anchor="middle">Modele</text>
+        <text class="m" x="77" y="43" text-anchor="middle">co jest zainstalowane i w pamięci</text>
 
-        <rect class="box" x="112" y="66" width="92" height="46" rx="6" />
-        <text class="t" x="158" y="86" text-anchor="middle">Arena</text>
-        <text class="m" x="158" y="101" text-anchor="middle">jedno pytanie</text>
+        <rect class="box" x="175" y="6" width="155" height="50" rx="6" />
+        <text class="t" x="252" y="27" text-anchor="middle">Arena</text>
+        <text class="m" x="252" y="43" text-anchor="middle">jedno pytanie, 2–4 konfiguracje</text>
 
-        <rect class="box" x="224" y="66" width="92" height="46" rx="6" />
-        <text class="t" x="270" y="86" text-anchor="middle">Zestawy</text>
-        <text class="m" x="270" y="101" text-anchor="middle">wiele pytań</text>
+        <rect class="box" x="350" y="6" width="155" height="50" rx="6" />
+        <text class="t" x="427" y="27" text-anchor="middle">Sędzia</text>
+        <text class="m" x="427" y="43" text-anchor="middle">dwie odpowiedzi → werdykt</text>
 
-        <rect class="box-accent" x="336" y="66" width="92" height="46" rx="6" />
-        <text class="t" x="382" y="86" text-anchor="middle">Historia</text>
-        <text class="m" x="382" y="101" text-anchor="middle">przebiegi</text>
+        <rect class="box" x="525" y="6" width="155" height="50" rx="6" />
+        <text class="t" x="602" y="27" text-anchor="middle">Eksperymenty</text>
+        <text class="m" x="602" y="43" text-anchor="middle">5 gotowych pomiarów</text>
 
-        <rect class="box" x="468" y="14" width="92" height="46" rx="6" />
-        <text class="t" x="514" y="34" text-anchor="middle">Sędzia</text>
-        <text class="m" x="514" y="49" text-anchor="middle">ocena modelem</text>
+        <rect class="box-accent" x="175" y="100" width="330" height="44" rx="6" />
+        <text class="t" x="340" y="119" text-anchor="middle">Ollama</text>
+        <text class="m" x="340" y="134" text-anchor="middle">/api/tags · /api/show · /api/ps · /api/chat (strumień NDJSON)</text>
 
-        <rect class="box" x="468" y="118" width="92" height="46" rx="6" />
-        <text class="t" x="514" y="138" text-anchor="middle">Moje oceny</text>
-        <text class="m" x="514" y="153" text-anchor="middle">ocena na ślepo</text>
-
-        <rect class="box" x="584" y="14" width="94" height="46" rx="6" />
-        <text class="t" x="631" y="34" text-anchor="middle">Laboratorium</text>
-        <text class="m" x="631" y="49" text-anchor="middle">błędy sędziego</text>
-
-        <rect class="box-accent" x="584" y="118" width="94" height="46" rx="6" />
-        <text class="t" x="631" y="138" text-anchor="middle">Podsumowanie</text>
-        <text class="m" x="631" y="153" text-anchor="middle">wybór modelu</text>
-
-        <path class="line" d="M92 89 H110" marker-end="url(#a)" />
-        <path class="line" d="M204 89 H222" marker-end="url(#a)" />
-        <path class="line" d="M316 89 H334" marker-end="url(#a)" />
-        <path class="line dashed" d="M158 66 V44 H382 V64" marker-end="url(#a)" />
-        <text class="m" x="226" y="39">zapisana runda</text>
-        <path class="line" d="M428 80 L466 42" marker-end="url(#a)" />
-        <path class="line" d="M428 98 L466 136" marker-end="url(#a)" />
-        <path class="line" d="M560 37 H582" marker-end="url(#a)" />
-        <path class="line" d="M560 141 H582" marker-end="url(#a)" />
-        <path class="line" d="M548 60 L594 116" marker-end="url(#a)" />
+        <path class="line" d="M77 56 V78 H210 V98" marker-end="url(#a)" />
+        <path class="line" d="M252 56 V78 H290 V98" marker-end="url(#a)" />
+        <path class="line" d="M427 56 V78 H390 V98" marker-end="url(#a)" />
+        <path class="line" d="M602 56 V78 H470 V98" marker-end="url(#a)" />
       </svg>
       <figcaption>
-        Arena i Zestawy tworzą <strong>przebiegi</strong> (odpowiedzi kilku konfiguracji na te same
-        prompty). Wszystko dalej pracuje na zapisanym przebiegu: sędzia i Ty go oceniacie,
-        Laboratorium sprawdza sędziego, Podsumowanie zbiera wyniki.
+        Każda zakładka rozmawia z Ollamą sama i nie potrzebuje danych z innej. Wyniki są tylko w
+        pamięci: przeżywają przejście do innej zakładki, ale znikają po odświeżeniu strony.
+        Przeglądarka pamięta wyłącznie ustawienia (kolumny areny, ustawienia sędziego, model i prompt
+        kart eksperymentów).
       </figcaption>
     </figure>
 
     <table>
       <thead>
         <tr>
-          <th>Widok</th>
+          <th>Zakładka</th>
           <th>Jednym zdaniem</th>
         </tr>
       </thead>
       <tbody>
         <tr><td>1. Modele</td><td>Co masz zainstalowane, ile to zajmuje i co jest teraz w pamięci karty graficznej.</td></tr>
-        <tr><td>2. Arena</td><td>Jedno pytanie do 2–4 modeli naraz — porównanie treści, szybkości i ustawień na żywo.</td></tr>
-        <tr><td>3. Zestawy</td><td>Listy pytań z odpowiedziami wzorcowymi; uruchomienie daje przebieg do oceny.</td></tr>
-        <tr><td>4. Historia</td><td>Archiwum przebiegów: odpowiedzi obok siebie, statystyki, porównanie, eksport.</td></tr>
-        <tr><td>5. Sędzia</td><td>Inny model ocenia odpowiedzi według rubryki, nie wiedząc, który model je napisał.</td></tr>
-        <tr><td>6. Moje oceny</td><td>Ty oceniasz te same odpowiedzi na ślepo — i sprawdzasz, czy sędzia się z Tobą zgadza.</td></tr>
-        <tr><td>7. Laboratorium</td><td>Eksperymenty pokazujące, gdzie sędzia myli się systematycznie.</td></tr>
-        <tr><td>8. Podsumowanie</td><td>Jakość i szybkość każdej konfiguracji w jednej tabeli — który model wybrać.</td></tr>
+        <tr><td>2. Arena</td><td>Jedno pytanie do 2–4 konfiguracji naraz — porównanie treści, szybkości i ustawień na żywo.</td></tr>
+        <tr><td>3. Sędzia</td><td>Dwa modele odpowiadają na pytanie, a trzeci ocenia odpowiedzi według rubryki, nie wiedząc, kto je napisał.</td></tr>
+        <tr><td>4. Eksperymenty</td><td>Pięć gotowych pomiarów: temperatura i seed, thinking, obcinanie promptu, zimny start, kolejka.</td></tr>
       </tbody>
     </table>
     <p style="margin-top: 3mm">
-      <strong>Pasek u góry</strong> pokazuje też, co trwa w tle — np. „● Przykładowy zestaw: 5/16”
-      albo „● Sędzia: 3/8”. Kliknięcie wraca do trwającego zadania. Przejście do innego widoku go nie
-      przerywa. Runda areny, przebieg zestawu i ocena sędziego nie mogą działać jednocześnie (Ollama
-      i tak liczyłaby je po kolei). W każdym widoku jest zwijana ramka
-      <strong>„Co tu widać?”</strong> z wyjaśnieniem pojęcia, którego dotyczy.
+      <strong>Pasek u góry</strong> pokazuje, co trwa w tle — np. „● Arena generuje” albo
+      „● Eksperyment: Zimny start a model w pamięci”. Kliknięcie wraca do tej zakładki. Arena, Sędzia i
+      Eksperymenty nie działają jednocześnie: jedna praca zaburzałaby pomiary drugiej (Ollama i tak
+      liczyłaby je po kolei). W każdej zakładce jest zwijana ramka <strong>„Co tu widać?”</strong>
+      z wyjaśnieniem pojęcia, którego dotyczy.
     </p>
 
     <h3 style="margin-top: 5mm">Pierwsza sesja krok po kroku</h3>
@@ -278,26 +256,20 @@
         statystyki oraz surową komunikację.
       </li>
       <li>
-        <strong>Zestawy</strong> — w panelu „Uruchom zestaw” zaznacz te kolumny i uruchom
-        „Przykładowy zestaw” (8 promptów × liczba modeli).
-      </li>
-      <li><strong>Historia</strong> — otwórz przebieg i przejrzyj odpowiedzi prompt po prompcie.</li>
-      <li>
-        <strong>Sędzia</strong> — wybierz sędziego (najlepiej największy model, spoza rodzin
-        ocenianych), obejrzyj podgląd promptu i kliknij „Oceń przebieg”.
+        <strong>Sędzia</strong> — wybierz dwa modele do odpowiedzi i trzeci jako sędziego, wygeneruj
+        odpowiedzi, wskaż swój typ na ślepo i kliknij „Oceń”.
       </li>
       <li>
-        <strong>Moje oceny</strong> — oceń te same odpowiedzi na ślepo i porównaj się z sędzią.
+        <strong>Eksperymenty</strong> — uruchom po kolei pięć kart i przeczytaj wnioski pod
+        tabelami. Każda karta trwa od kilku sekund do minuty.
       </li>
-      <li><strong>Laboratorium</strong> — uruchom bias pozycji, żeby zobaczyć, jak pewny jest sędzia.</li>
-      <li><strong>Podsumowanie</strong> — zobacz jakość i szybkość każdej konfiguracji razem.</li>
     </ol>
 
     <!-- 1. Modele -->
     <section class="view">
       <h2><span class="num">1</span> Modele <code>/models</code></h2>
       <p class="tagline">Co masz zainstalowane i co jest teraz w pamięci.</p>
-      <img class="shot" src="przewodnik/modele.jpg" alt="Widok Modele" />
+      <img class="shot" src="przewodnik/modele.jpg" alt="Zakładka Modele" />
       <div class="cols">
         <div>
           <h3>Co robi</h3>
@@ -330,8 +302,8 @@
             <h3>Na co uważać</h3>
             <p>
               „Maks. kontekst” to możliwości modelu, nie to, co dostaje: Ollama przydziela domyślnie
-              4096 tokenów, a dłuższy prompt obcina <strong>bez błędu</strong>. „Na GPU” poniżej
-              100% znaczy, że część warstw liczy procesor.
+              4096 tokenów. Dłuższy prompt część modeli obcina <strong>bez błędu</strong>, a część
+              odrzuca błędem HTTP 400. „Na GPU” poniżej 100% znaczy, że część warstw liczy procesor.
             </p>
           </div>
         </div>
@@ -341,8 +313,8 @@
     <!-- 2. Arena -->
     <section class="view">
       <h2><span class="num">2</span> Arena <code>/arena</code></h2>
-      <p class="tagline">Jedno pytanie do kilku modeli naraz — na żywo.</p>
-      <img class="shot" src="przewodnik/arena.jpg" alt="Widok Arena" />
+      <p class="tagline">Jedno pytanie do kilku konfiguracji naraz — na żywo.</p>
+      <img class="shot" src="przewodnik/arena.jpg" alt="Zakładka Arena" />
       <div class="cols">
         <div>
           <h3>Co robi</h3>
@@ -359,10 +331,7 @@
               kolejce, powód zakończenia.
             </li>
             <li>„Surowa komunikacja”: dokładny JSON żądania i każda linia NDJSON odpowiedzi.</li>
-            <li>
-              Wykresy porównawcze, ostrzeżenie o przeładowaniu modelu, stan pamięci po rundzie.
-              Rundę można zapisać jako przebieg.
-            </li>
+            <li>Wykresy porównawcze, ostrzeżenie o przeładowaniu modelu, stan pamięci po rundzie.</li>
           </ul>
         </div>
         <div>
@@ -377,149 +346,57 @@
           <div class="note">
             <h3>Na co uważać</h3>
             <p>
-              Jedna odpowiedź to anegdota: model mógł mieć szczęście przy losowaniu tokenów. Do
-              wniosków użyj zestawu. Kolumny areny są jednocześnie konfiguracjami, które uruchamiasz
-              w Zestawach.
+              Jedna odpowiedź to anegdota: model mógł mieć szczęście przy losowaniu tokenów. Powtórz
+              rundę z innym <code>seed</code>. Kolumny zostają w przeglądarce, odpowiedzi — nie.
             </p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 3. Zestawy -->
+    <!-- 3. Sędzia -->
     <section class="view">
-      <h2><span class="num">3</span> Zestawy <code>/suites</code></h2>
-      <p class="tagline">Wiele pytań na raz — z odpowiedziami wzorcowymi dla sędziego.</p>
-      <img class="shot" src="przewodnik/zestawy.jpg" alt="Widok Zestawy" />
-      <div class="cols">
-        <div>
-          <h3>Co robi</h3>
-          <ul>
-            <li>
-              Edytor list promptów. Każdy prompt ma kategorię, opcjonalny system prompt, odpowiedź
-              wzorcową i wskazówki dla sędziego.
-            </li>
-            <li>
-              „Przykładowy zestaw”: 8 promptów po polsku — fakt, matematyka, kod, streszczenie,
-              format, kreatywne, podchwytliwe i takie, na które uczciwa odpowiedź to „nie wiem”.
-            </li>
-            <li>
-              Panel „Uruchom zestaw”: zaznaczasz kolumny z Areny, wybierasz tryb, a siatka prompt ×
-              konfiguracja pokazuje postęp na żywo. Wynik zapisuje się jako przebieg.
-            </li>
-            <li>Import i eksport zestawów w JSON — zestaw da się też napisać ręcznie.</li>
-          </ul>
-        </div>
-        <div>
-          <div class="use">
-            <h3>Do czego służy</h3>
-            <p>
-              Porównanie na wielu różnych zadaniach daje wzorzec zamiast przypadku: mały model może
-              dobrze streszczać, a mylić się w rachunkach albo zmyślać fakty. Przebieg z zestawu to
-              materiał dla Sędziego, Moich ocen i Laboratorium.
-            </p>
-          </div>
-          <div class="note">
-            <h3>Na co uważać</h3>
-            <p>
-              Wzorzec i wskazówki nie trafiają do ocenianego modelu — dostaje je tylko sędzia.
-              Edycja zestawu nie zmienia wcześniejszych przebiegów: każdy ma własną kopię promptów.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4. Historia -->
-    <section class="view">
-      <h2><span class="num">4</span> Historia <code>/history</code></h2>
-      <p class="tagline">Archiwum przebiegów i punkt wyjścia do oceny.</p>
-      <img class="shot" src="przewodnik/historia.jpg" alt="Szczegóły przebiegu w Historii" />
-      <div class="cols">
-        <div>
-          <h3>Co robi</h3>
-          <ul>
-            <li>
-              Lista zapisanych przebiegów (z zestawów i z areny): data, konfiguracje, liczba
-              odpowiedzi, oznaczenie przerwanych.
-            </li>
-            <li>
-              Szczegóły przebiegu (na zrzucie): sumy na konfigurację — szybkość, TTFT, ładowania — i
-              odpowiedzi wszystkich konfiguracji prompt po prompcie, obok siebie.
-            </li>
-            <li>Stąd przechodzisz dalej: „Oceń sędzią”, „Oceń sam”, „Podsumowanie”.</li>
-            <li>
-              Zaznacz dwa przebiegi → „Porównaj zaznaczone”: które odpowiedzi są identyczne i jak
-              zmieniła się szybkość.
-            </li>
-            <li>Eksport przebiegu razem z jego ocenami i eksperymentami; import pliku.</li>
-          </ul>
-        </div>
-        <div>
-          <div class="use">
-            <h3>Do czego służy</h3>
-            <p>
-              Przechowuje wyniki i pozwala do nich wracać. Uruchom ten sam zestaw dwa razy i
-              porównaj — zobaczysz, ile w odpowiedziach jest losowości i jak pierwsze uruchomienie
-              (ładowanie modelu) zawyża czasy.
-            </p>
-          </div>
-          <div class="note">
-            <h3>Na co uważać</h3>
-            <p>
-              Przebieg nie przechowuje pojedynczych linii z tokenami — tylko treść, czasy i ostatnią
-              linię z metrykami serwera. Cały strumień zobaczysz tylko na żywo, w Arenie.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 5. Sędzia -->
-    <section class="view">
-      <h2><span class="num">5</span> Sędzia <code>/judge</code></h2>
-      <p class="tagline">Model ocenia odpowiedzi innych modeli (LLM-as-judge). Najpierw ustawienia.</p>
-      <img class="shot" src="przewodnik/sedzia-gora.jpg" alt="Ustawienia sędziego" />
+      <h2><span class="num">3</span> Sędzia <code>/judge</code></h2>
+      <p class="tagline">Dwa modele odpowiadają, trzeci ocenia (LLM-as-judge). Najpierw pytanie i ustawienia.</p>
+      <img class="shot" src="przewodnik/sedzia-gora.jpg" alt="Zakładka Sędzia — ustawienia i odpowiedzi" />
       <div class="cols">
         <div>
           <h3>Co robi — przygotowanie oceny</h3>
           <ul>
             <li>
-              Wybierasz przebieg i model sędziego z parametrami (domyślnie
-              <code>temperature 0</code>, <code>num_ctx 8192</code>, limit 1024 tokenów).
+              Pytanie, opcjonalna odpowiedź wzorcowa (widzi ją tylko sędzia) i dwa modele, które
+              odpowiadają. „Generuj odpowiedzi” pyta je po kolei.
             </li>
             <li>
-              Rubryka: kryteria z wagami i opisem dla sędziego. Domyślnie poprawność ×3, kompletność
-              ×2, zwięzłość ×1, jakość polszczyzny ×1.
+              Model sędziego z parametrami (domyślnie <code>temperature 0</code>,
+              <code>num_ctx 8192</code>, limit 1024 tokenów) i rubryka: kryteria z wagami — domyślnie
+              poprawność ×3, kompletność ×2, zwięzłość ×1, jakość polszczyzny ×1.
             </li>
             <li>
-              Tryb „Wszystkie naraz” (jedno wywołanie na prompt) albo „Parami” (każda para osobno —
-              więcej wywołań, prostsze porównanie).
-            </li>
-            <li>
-              Ostrzeżenia, np. mały sędzia (na zrzucie), ta sama rodzina co oceniany model, thinking
+              Ostrzeżenia, np. mały sędzia (na zrzucie), sędzia z rodziny ocenianego modelu, thinking
               z małym limitem, prompt za długi dla kontekstu.
             </li>
             <li>
-              Podgląd promptu sędziego: dokładnie to, co dostanie. Odpowiedzi są anonimowe — A, B, C
-              w kolejności z ziarna („losuj inną” zmienia kolejność).
+              Odpowiedzi pokazują się jako A i B w losowej kolejności, bez nazw modeli. Możesz wskazać
+              swój typ na ślepo, zanim sędzia oceni.
             </li>
+            <li>„Podgląd promptu sędziego” — dokładnie to, co dostanie, z JSON Schema.</li>
           </ul>
         </div>
         <div>
           <div class="use">
             <h3>Do czego służy</h3>
             <p>
-              Ocena jakości bez czytania wszystkiego samemu — i nauka, jak robić ją porządnie:
-              anonimizacja, rubryka, wymuszony format, uzasadnienie przed oceną.
+              Nauka, jak porządnie oceniać modelem: anonimizacja, rubryka, wymuszony format JSON,
+              uzasadnienie przed oceną, ponowienie z opisem błędu. Twój typ to punkt odniesienia —
+              bez niego nie wiesz, czy sędziemu można ufać.
             </p>
           </div>
           <div class="note">
             <h3>Dobrze wiedzieć</h3>
             <p>
-              Uruchamia się tylko model sędziego — oceniane modele nic nie liczą, ich odpowiedzi są
-              już zapisane w przebiegu. Ustawienia sędziego zostają w przeglądarce i używa ich też
-              Laboratorium.
+              Ustawienia sędziego i wybór modeli zostają w przeglądarce; pytanie, odpowiedzi i werdykt
+              — tylko do odświeżenia strony.
             </p>
           </div>
         </div>
@@ -527,66 +404,65 @@
     </section>
 
     <section class="view">
-      <h2><span class="num">5</span> Sędzia — wynik oceny</h2>
-      <p class="tagline">Po kliknięciu „Oceń przebieg” sędzia ocenia prompt po prompcie.</p>
-      <img class="shot" src="przewodnik/sedzia-wynik.jpg" alt="Wynik oceny sędziego" />
+      <h2><span class="num">3</span> Sędzia — werdykt</h2>
+      <p class="tagline">Po kliknięciu „Oceń” modele się odsłaniają, a sędzia podaje oceny i uzasadnienie.</p>
+      <img class="shot" src="przewodnik/sedzia-wynik.jpg" alt="Werdykt sędziego" />
       <div class="cols">
         <div>
           <h3>Co widać po ocenie</h3>
           <ul>
+            <li>Czy Twój typ zgadza się z sędzią.</li>
             <li>
-              Nagłówek: ustawienia sędziego, ziarno kolejności, liczba udanych werdyktów i ponowień.
+              Która litera to który model, oceny za kryteria i średnia ważona (liczy ją kod, nie
+              sędzia), zwycięzca.
             </li>
-            <li>
-              Tabela konfiguracji: średnia ważona, średnie poszczególnych kryteriów, wygrane, remisy i
-              przegrane; pod nią wykresy.
-            </li>
-            <li>
-              Werdykt dla każdego promptu: która litera to który model, oceny za kryteria, zwycięzca
-              i komentarze sędziego (pisane przed ocenami).
-            </li>
+            <li>Komentarze sędziego do każdej odpowiedzi i porównanie — pisane przed ocenami.</li>
             <li>
               „Surowe odpowiedzi sędziego” — każda próba z błędem walidacji, jeśli był. Zły JSON
               jest ponawiany (do 3 prób) z opisem błędu dopisanym do rozmowy.
             </li>
             <li>„Żądanie do sędziego” — pełny JSON z JSON Schema w polu <code>format</code>.</li>
+            <li>„Oceń ponownie” — ta sama para odpowiedzi w tej samej kolejności A/B.</li>
           </ul>
         </div>
         <div>
           <div class="note" style="margin-top: 0">
             <h3>Na co uważać</h3>
             <p>
-              Sędzia też jest modelem językowym i bywa omylny. Na zrzucie dał 9/10 za jakość
-              polszczyzny odpowiedzi z formą „w Nuremberdze” (poprawnie: „w Norymberdze”).
-              „Niespójny” werdykt to taki, w którym wskazany zwycięzca nie ma najwyższej średniej
-              ważonej. Sprawdzaj sędziego w Moich ocenach i w Laboratorium.
+              Sędzia też jest modelem językowym i bywa omylny. Na zrzucie słusznie ukarał llamę za
+              Pragę, ale gemmie dał 8 za poprawność, choć dopisała zmyślonego wydawcę („Johannes
+              Plötzek” — w rzeczywistości Johannes Petreius): sprawdza to, co jest we wzorcu, a
+              resztę przyjmuje na wiarę. „Niespójny” werdykt to taki, w którym zwycięzca nie ma
+              najwyższej średniej ważonej. Ustaw <code>temperature</code> &gt; 0 i zmieniaj
+              <code>seed</code> przy „Oceń ponownie”, żeby zobaczyć, jak pewny jest sędzia.
             </p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 6. Moje oceny -->
+    <!-- 4. Eksperymenty -->
     <section class="view">
-      <h2><span class="num">6</span> Moje oceny <code>/ratings</code></h2>
-      <p class="tagline">Ty oceniasz na ślepo — człowiek jako punkt odniesienia.</p>
-      <img class="shot" src="przewodnik/oceny.jpg" alt="Widok Moje oceny" />
+      <h2><span class="num">4</span> Eksperymenty <code>/experiments</code></h2>
+      <p class="tagline">Gotowe pomiary: kilka żądań różniących się jednym ustawieniem.</p>
+      <img class="shot" src="przewodnik/eksperymenty.jpg" alt="Zakładka Eksperymenty" />
       <div class="cols">
         <div>
           <h3>Co robi</h3>
           <ul>
             <li>
-              Pokazuje odpowiedzi na jeden prompt oznaczone literami, w losowej kolejności — bez
-              nazw modeli, statystyk i thinkingu, które mogłyby je zdradzić.
-            </li>
-            <li>Każdą odpowiedź oceniasz w skali 1–10 i zapisujesz.</li>
-            <li>
-              Po zapisaniu odsłaniają się modele i ocena sędziego przy każdej odpowiedzi (na
-              zrzucie).
+              Każda karta to osobny eksperyment: opis, wybór modelu (i promptu, jeśli eksperyment na
+              to pozwala), „Uruchom” i Stop.
             </li>
             <li>
-              „Zgodność z sędzią”: jak często wskazaliście tego samego zwycięzcę, korelacja Spearmana
-              Twoich i jego ocen, średnia różnica, wykres punktowy i lista największych rozbieżności.
+              Aplikacja wysyła kilka żądań — po kolei albo naraz, zależnie od eksperymentu — i
+              pokazuje tabelę wyników z odpowiedziami i metrykami serwera.
+            </li>
+            <li>
+              Pod tabelą wnioski wyliczone z liczb tego uruchomienia, z tym, czego się spodziewać.
+            </li>
+            <li>
+              „Surowe żądania i ostatnie linie odpowiedzi” — czym dokładnie różniły się wywołania.
             </li>
           </ul>
         </div>
@@ -594,113 +470,78 @@
           <div class="use">
             <h3>Do czego służy</h3>
             <p>
-              Bez Twoich ocen nie wiesz, czy liczby sędziego cokolwiek znaczą. Jeśli zgadzacie się
-              rzadko, sędzia nie nadaje się do tego zadania — albo rubryka mierzy coś innego, niż
-              myślisz.
+              Każde zjawisko — losowanie tokenów, koszt thinkingu, obcinanie promptu, ładowanie
+              modelu, kolejka — widzisz na własnym sprzęcie i własnych modelach, a nie tylko w
+              opisie.
             </p>
           </div>
           <div class="note">
             <h3>Na co uważać</h3>
             <p>
-              Przy kilku ocenionych promptach zgodność to szacunek zgrubny — jedna rozbieżność mocno
-              ją zmienia. Litery w komentarzach sędziego dotyczą jego kolejności, nie Twojej.
+              „Zimny start” wyładowuje model z pamięci. Eksperymenty o szybkości mierzą czas — w
+              tle nie powinno nic działać. Jedno uruchomienie to jeden pomiar: przy ważnym wniosku
+              powtórz.
             </p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 7. Laboratorium -->
     <section class="view">
-      <h2><span class="num">7</span> Laboratorium <code>/lab</code></h2>
-      <p class="tagline">Eksperymenty, które pokazują, gdzie sędzia się myli.</p>
-      <img class="shot" src="przewodnik/laboratorium.jpg" alt="Widok Laboratorium" />
-      <div class="cols">
-        <div>
-          <h3>Co robi — cztery eksperymenty</h3>
-          <ul>
-            <li>
-              <strong>Bias pozycji:</strong> ocena w zwykłej i odwróconej kolejności — ile werdyktów
-              zmieniło zwycięzcę tylko dlatego, że odpowiedzi zamieniły się miejscami.
-            </li>
-            <li>
-              <strong>Bias długości:</strong> czy dłuższe odpowiedzi dostają wyższe oceny — u
-              sędziego i u Ciebie (bez nowych wywołań).
-            </li>
-            <li>
-              <strong>Stabilność:</strong> kilka ocen przy temperaturze &gt; 0 i dwie kontrolne przy
-              0 — ile w ocenie jest losowania.
-            </li>
-            <li>
-              <strong>Faworyzowanie własnej rodziny:</strong> kilku sędziów ocenia to samo — czy
-              któryś zawyża oceny modelom ze swojej rodziny.
-            </li>
-          </ul>
-        </div>
-        <div>
-          <div class="use">
-            <h3>Do czego służy</h3>
-            <p>
-              Zanim zaufasz liczbom sędziego, sprawdzasz jego znane słabości. Każda karta ma opis
-              „Co mierzy” i „Jak czytać”.
-            </p>
-          </div>
-          <div class="note">
-            <h3>Na co uważać</h3>
-            <p>
-              Eksperyment to kilka pełnych ocen (przycisk podaje liczbę wywołań) — trwa minuty.
-              Ustawienia sędziego bierze z widoku Sędzia. Przy 8 promptach wyniki to ilustracja, nie
-              dowód: jedna zmiana werdyktu to 12,5 punktu procentowego.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 8. Podsumowanie -->
-    <section class="view">
-      <h2><span class="num">8</span> Podsumowanie <code>/summary</code></h2>
-      <p class="tagline">Jakość i szybkość każdej konfiguracji w jednym miejscu.</p>
-      <img
-        class="shot"
-        style="max-height: 99mm"
-        src="przewodnik/podsumowanie.jpg"
-        alt="Widok Podsumowanie"
-      />
-      <div class="cols">
-        <div>
-          <h3>Co robi</h3>
-          <ul>
-            <li>
-              Dla wybranego przebiegu i oceny sędziego — tabela na konfigurację: ocena sędziego,
-              Twoja ocena, odsetek wygranych, szybkość generowania (tok/s), średni czas odpowiedzi,
-              liczba zakończonych odpowiedzi.
-            </li>
-            <li>Osobny wykres dla każdej miary; wykresy bez danych są ukryte.</li>
-            <li>Linki do Sędziego, Moich ocen, Laboratorium i odpowiedzi tego przebiegu.</li>
-          </ul>
-        </div>
-        <div>
-          <div class="use">
-            <h3>Do czego służy</h3>
-            <p>
-              Końcowa odpowiedź na pytanie „który model albo które ustawienia wybrać” — jakość i
-              koszt czasu obok siebie.
-            </p>
-          </div>
-          <div class="note">
-            <h3>Na co uważać</h3>
-            <p>
-              Gdy sędzia i Ty wskazujecie różnych liderów, zajrzyj do Moich ocen i Laboratorium.
-              Szybkość porównuj tylko w obrębie jednego przebiegu — zależy od tego, co jeszcze było w
-              pamięci.
-            </p>
-          </div>
-        </div>
-      </div>
-      <p class="tagline" style="margin-top: 5mm; font-size: 8.5pt">
-        Zrzuty pochodzą z czystego profilu przeglądarki: gemma3:4b i llama3.2:3b na przykładowym
-        zestawie, sędzia qwen3:8b. „Moja” ocena na zrzucie jest przykładowa.
+      <h2><span class="num">4</span> Eksperymenty — pięć kart</h2>
+      <p class="tagline">Co zmienia każdy eksperyment i co wyszło na naszym sprzęcie.</p>
+      <img class="shot" style="max-height: 112mm" src="przewodnik/eksperymenty-wyniki.jpg" alt="Wyniki eksperymentów" />
+      <table>
+        <thead>
+          <tr>
+            <th>Eksperyment</th>
+            <th>Co zmienia i co zmierzyliśmy</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Temperatura i seed</td>
+            <td>
+              <code>temperature</code> 0 i 1, <code>seed</code> 1 i 2. Przy 0 seed nic nie zmienia, przy 1
+              ten sam seed daje ten sam tekst, inny — inny. Najpierw rozgrzewka: pierwsze żądanie po
+              załadowaniu (bez cache promptu) dało przy 0 inny tekst niż kolejne.
+            </td>
+          </tr>
+          <tr>
+            <td>Thinking zjada limit tokenów</td>
+            <td>
+              qwen3:8b z thinkingiem i <code>num_predict 100</code> — pusta odpowiedź
+              (<code>done_reason: length</code>); bez thinkingu wystarczyły 4 tokeny; bez limitu 504.
+            </td>
+          </tr>
+          <tr>
+            <td>Ciche obcinanie promptu</td>
+            <td>
+              Hasło w wiadomości systemowej + ok. 3,6 tys. tokenów notatek. llama3.2 przy
+              <code>num_ctx 1024</code> wzięła 514 tokenów bez błędu i hasła nie znała; przy 8192 —
+              zna. gemma3 zamiast obcinać zwraca HTTP 400.
+            </td>
+          </tr>
+          <tr>
+            <td>Zimny start</td>
+            <td>
+              Wyładowanie, potem trzy takie same żądania. gemma3:4b: ładowanie 1,6 s i pierwszy token
+              po 1,7 s, z modelem w pamięci — po ok. 35 ms.
+            </td>
+          </tr>
+          <tr>
+            <td>Po kolei czy równolegle</td>
+            <td>
+              Dwa identyczne żądania po kolei i naraz. Przy <code>OLLAMA_NUM_PARALLEL=1</code> para
+              trwała 2,1 s w obu wariantach — równolegle jedno czekało 1,1 s w kolejce.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="tagline" style="margin-top: 4mm; font-size: 8.5pt">
+        Zrzuty i liczby: czysty profil przeglądarki, Ollama 0.40.24, RTX 4070 12 GB, modele
+        gemma3:4b, llama3.2:3b i qwen3:8b. U Ciebie liczby będą inne — chodzi o kierunek i rząd
+        wielkości.
       </p>
     </section>
   </body>
