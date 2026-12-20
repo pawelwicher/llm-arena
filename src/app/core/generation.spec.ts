@@ -4,8 +4,10 @@ import {
   consumeStream,
   endGeneration,
   GenerationState,
+  resultStats,
   startGeneration,
   tokensPerSecond,
+  toResult,
 } from './generation';
 import { StreamEvent } from './ndjson';
 import { ChatChunk } from './ollama-api';
@@ -146,6 +148,29 @@ describe('computeStats', () => {
     const stats = computeStats(stopped);
     expect(stats.server).toBeUndefined();
     expect(stats.wallMs).toBe(300);
+  });
+});
+
+describe('toResult', () => {
+  it('keeps the text and the last line, drops token lines and stores times relative to the request', () => {
+    const state = run([
+      [chunkEvent('', 'Hmm'), 1100],
+      [chunkEvent('Tak'), 1400],
+      [chunkEvent('', undefined, FINAL), 2500],
+    ]);
+    const result = toResult(state);
+    expect(result).toMatchObject({
+      status: 'done',
+      content: 'Tak',
+      thinking: 'Hmm',
+      lineCount: 3,
+      ttftMs: 100,
+      firstContentMs: 400,
+      wallMs: 1500,
+    });
+    expect(result.final).toBe(state.final);
+    expect(result).not.toHaveProperty('rawLines');
+    expect(resultStats(result)).toEqual(computeStats(state));
   });
 });
 

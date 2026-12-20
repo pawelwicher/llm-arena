@@ -12,5 +12,25 @@ export const routes: Routes = [
     title: 'Arena · Werdykt',
     loadComponent: () => import('./arena/arena-page').then((m) => m.ArenaPage),
   },
+  {
+    path: 'suites',
+    title: 'Zestawy · Werdykt',
+    loadComponent: () => import('./suites/suites-page').then((m) => m.SuitesPage),
+  },
+  {
+    path: 'history',
+    title: 'Historia · Werdykt',
+    loadComponent: () => import('./history/history-page').then((m) => m.HistoryPage),
+  },
+  {
+    path: 'history/compare',
+    title: 'Porównanie · Werdykt',
+    loadComponent: () => import('./history/compare-page').then((m) => m.ComparePage),
+  },
+  {
+    path: 'history/:id',
+    title: 'Przebieg · Werdykt',
+    loadComponent: () => import('./history/run-page').then((m) => m.RunPage),
+  },
   { path: '**', redirectTo: 'models' },
 ];

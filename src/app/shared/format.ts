@@ -44,3 +44,16 @@ export function formatExpiry(iso: string, now: number): string {
     ? rtf.format(minutes, 'minute')
     : rtf.format(Math.round(diffMs / 1000), 'second');
 }
+
+/** Np. "20 gru 2026, 17:05". */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+/** Jedna linia, najwyżej maxLength znaków. */
+export function excerpt(text: string, maxLength: number): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length > maxLength ? `${line.slice(0, maxLength - 1)}…` : line;
+}

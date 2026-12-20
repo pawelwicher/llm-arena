@@ -30,6 +30,13 @@ nav a.active {
   font-weight: 600;
 }
 
+.progress {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+
 main {
   max-width: 1600px;
   margin: 0 auto;

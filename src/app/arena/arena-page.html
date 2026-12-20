@@ -65,7 +65,15 @@
       Dodaj kolumnę
     </button>
     <span class="muted">{{ runBlocker() ?? 'Ctrl+Enter też uruchamia.' }}</span>
+    @if (store.savedRunId(); as runId) {
+      <a class="saved" [routerLink]="['/history', runId]">Zapisano — otwórz w historii</a>
+    } @else if (canSave()) {
+      <button type="button" class="save" (click)="save()">Zapisz rundę jako przebieg</button>
+    }
   </div>
+  @if (saveError(); as error) {
+    <p class="error">{{ error }}</p>
+  }
 
   @if (store.mode() === 'parallel') {
     <p class="muted note">
@@ -123,7 +131,7 @@
         (duplicated)="store.duplicateColumn(config.id)"
       />
       <app-column-output
-        [run]="output?.run"
+        [view]="output?.view"
         [loadKind]="output?.loadKind"
         (stopped)="store.stop(config.id)"
       />

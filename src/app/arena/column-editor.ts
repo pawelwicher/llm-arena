@@ -154,11 +154,6 @@ const OPTION_FIELDS: OptionField[] = [
       font-size: 0.8rem;
       padding: 0.15rem 0.5rem;
     }
-    .swatch {
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-    }
     fieldset > label,
     .options {
       margin-bottom: 0.5rem;

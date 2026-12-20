@@ -1,0 +1,101 @@
+<p class="back"><a routerLink="/history">← Historia</a></p>
+<h1>Porównanie przebiegów</h1>
+
+<app-explain-box>
+  <p>
+    Prompty dopasowujemy po treści, a konfiguracje — po identycznych ustawieniach (model, system
+    prompt, <code>think</code>, parametry). Dla takich par sprawdzamy, czy odpowiedzi są identyczne
+    co do znaku.
+  </p>
+  <p>
+    Przy <code>temperature: 0</code> model zawsze wybiera najbardziej prawdopodobny token, więc ta
+    sama konfiguracja powinna powtórzyć odpowiedź. Jeśli się różni, przyczyną może być
+    niedeterminizm obliczeń na GPU — np. inna kolejność sumowania, gdy serwer liczy kilka żądań
+    naraz. Przy wyższej temperaturze bez stałego <code>seed</code> różnice są normalne: to losowość,
+    która później rozrzuci także oceny sędziego.
+  </p>
+</app-explain-box>
+
+@if (loadError(); as error) {
+  <p class="error">Nie udało się odczytać przebiegów: {{ error }}</p>
+}
+
+@if (headers(); as headers) {
+  <div class="runs">
+    @for (run of headers; track run.letter) {
+      <section class="card">
+        <h2>
+          Przebieg {{ run.letter }}:
+          <a [routerLink]="['/history', run.id]">{{ run.name }}</a>
+        </h2>
+        <p class="muted">{{ run.date }} · {{ run.mode }}</p>
+        <app-run-totals [run]="run.run" />
+      </section>
+    }
+  </div>
+
+  <section class="card">
+    <h2>Te same ustawienia w obu przebiegach</h2>
+    @if (pairs().length > 0) {
+      <table class="compact">
+        <tbody>
+          @for (pair of pairs(); track pair.key) {
+            <tr>
+              <td>
+                <strong>{{ pair.label }}</strong>
+              </td>
+              <td class="muted">{{ pair.config }}</td>
+              <td class="num">identyczne odpowiedzi: {{ pair.identical }} z {{ pair.compared }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="muted">
+        Żadna konfiguracja nie ma identycznych ustawień w obu przebiegach — porównujesz różne
+        konfiguracje, więc różnice w odpowiedziach niczego nie mówią o losowości.
+      </p>
+    }
+  </section>
+
+  @if (promptSummary(); as summary) {
+    <section class="card">
+      <h2>Odpowiedzi</h2>
+      <p class="muted">
+        Wspólne prompty: {{ summary.common }}
+        @if (summary.onlyInA || summary.onlyInB) {
+          · tylko w A: {{ summary.onlyInA }} · tylko w B: {{ summary.onlyInB }}
+        }
+      </p>
+      @if (summary.common > 0) {
+        <app-prompt-picker
+          [prompts]="commonPrompts()"
+          [selectedId]="promptIdA()"
+          (selected)="promptIdA.set($event)"
+        />
+        @if (selected()?.sameness; as sameness) {
+          <ul class="sameness">
+            @for (item of sameness; track item.key) {
+              <li [class.warn]="item.identical === false">
+                <strong>{{ item.label }}:</strong> {{ item.text }}
+              </li>
+            }
+          </ul>
+        }
+      } @else {
+        <p class="muted">Przebiegi nie mają wspólnych promptów.</p>
+      }
+    </section>
+  }
+
+  @if (selected(); as selected) {
+    <h3>Przebieg A</h3>
+    <app-run-answers [run]="headers[0].run" [promptId]="selected.promptIdA" />
+    <h3>Przebieg B</h3>
+    <app-run-answers [run]="headers[1].run" [promptId]="selected.promptIdB" />
+  }
+} @else if (!loading() && !loadError()) {
+  <p class="muted">
+    Nie znaleziono obu przebiegów. Wybierz dwa w <a routerLink="/history">historii</a>.
+  </p>
+}

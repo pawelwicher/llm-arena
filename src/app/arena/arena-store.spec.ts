@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ColumnConfig } from '../core/column-config';
+import { Database } from '../core/db';
+import { Run } from '../core/domain';
 import { StreamEvent } from '../core/ndjson';
 import { ChatChunk, ChatRequest, RunningModel } from '../core/ollama-api';
 import { OllamaClient, OllamaError } from '../core/ollama-client';
@@ -58,11 +60,18 @@ const column = (id: string, model: string): ColumnConfig => ({
 describe('ArenaStore', () => {
   let fake: FakeOllama;
   let store: ArenaStore;
+  let putRun: ReturnType<typeof vi.fn<(run: Run) => Promise<void>>>;
 
   beforeEach(() => {
     localStorage.clear();
     fake = new FakeOllama();
-    TestBed.configureTestingModule({ providers: [{ provide: OllamaClient, useValue: fake }] });
+    putRun = vi.fn(async () => undefined);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: OllamaClient, useValue: fake },
+        { provide: Database, useValue: { putRun } },
+      ],
+    });
     store = TestBed.inject(ArenaStore);
     store.columns.set([column('a', 'qwen3:8b'), column('b', 'gemma3:4b')]);
     store.prompt.set('Ile to 2+2?');
@@ -163,5 +172,30 @@ describe('ArenaStore', () => {
     TestBed.tick();
     const saved: unknown = JSON.parse(localStorage.getItem('werdykt.arena.columns') ?? '[]');
     expect(saved).toEqual(store.columns());
+  });
+
+  it('saves a finished round as a run with one prompt', async () => {
+    fake.failing.add('gemma3:4b');
+    await store.run();
+    await store.saveRound();
+    expect(putRun).toHaveBeenCalledTimes(1);
+    const run = putRun.mock.calls[0][0];
+    expect(run).toMatchObject({
+      name: 'Ile to 2+2?',
+      source: 'arena',
+      mode: 'sequential',
+      prompts: [{ id: 'prompt-1', text: 'Ile to 2+2?', category: 'arena' }],
+    });
+    expect(run.configs.map((c) => c.id)).toEqual(['a', 'b']);
+    expect(run.generations.map((g) => [g.configId, g.promptId, g.status])).toEqual([
+      ['a', 'prompt-1', 'done'],
+      ['b', 'prompt-1', 'error'],
+    ]);
+    expect(store.savedRunId()).toBe(run.id);
+
+    await store.saveRound();
+    expect(putRun).toHaveBeenCalledTimes(1);
+    await store.run();
+    expect(store.savedRunId()).toBeUndefined();
   });
 });

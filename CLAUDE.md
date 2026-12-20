@@ -28,7 +28,8 @@ Użytkownik pisze po polsku; odpowiadaj po polsku.
 
 ## Kod
 
-- TypeScript strict, **bez `any`**: `unknown` + type guardy. Jedyny `as T` na granicy API w `OllamaClient.requestJson`.
+- TypeScript strict, **bez `any`**: `unknown` + type guardy (`isRecord` w `core/guards.ts`). Jedyny `as T` na granicy API
+  w `OllamaClient.requestJson` (poza rzutowaniem `event.target` w komponentach). Import JSON waliduje `core/transfer.ts`.
 - Identyfikatory po angielsku, UI po polsku. Komentarze po polsku i tylko tam, gdzie tłumaczą koncepcję LLM
   (np. czemu `num_predict` obejmuje thinking) — nie komentuj oczywistego kodu.
 - Logika w czystych funkcjach w osobnych plikach (`ndjson.ts`, `generation.ts`, `model-facts.ts`, …); komponenty są cienkie.
@@ -46,12 +47,22 @@ src/app/
              ollama-client.ts serwis fetch: listModels, showModel, listRunning, unload, streamChat (AsyncGenerator)
              generation.ts   reduktor stanu generowania + statystyki (ns → ms, tok/s, TTFT) + consumeStream
              model-facts.ts  fakty o modelu z /api/show i /api/ps
-             column-config.ts ColumnConfig (model + parametry) i buildChatRequest
-  shared/    explain-box.ts („Co tu widać?”), format.ts (liczby po polsku), bar-chart.ts (słupki HTML/CSS)
+             column-config.ts ColumnConfig (model + parametry), buildChatRequest, sameSettings
+             domain.ts       Suite, SuitePrompt, Run, Generation (= GenerationResult + promptId/configId/request)
+             db.ts           serwis IndexedDB (idb), otwierany leniwie; upgrade wgrywa przykładowy zestaw
+             transfer.ts     format pliku eksportu (app/version/suites/runs) i walidacja importu ze ścieżką błędu
+             sample-suite.ts 8 promptów po polsku (fakt, matematyka, kod, streszczenie, format, kreatywne,
+                             podchwytliwe, „nie wiem”) z wzorcami i kryteriami dla sędziego
+  shared/    explain-box.ts („Co tu widać?”), format.ts (liczby i daty po polsku, excerpt), bar-chart.ts,
+             import-button.ts (import pliku → raport), download.ts (pobranie JSON-a)
   models/    widok Modele
-  arena/     arena-store.ts (serwis root: kolumny, runda, po kolei/równolegle, Stop),
-             load-analysis.ts (warm/cold/reload), column-editor.ts, column-output.ts, arena-page.*
-  …          kolejne widoki: suites/, history/, judge/, ratings/, lab/, summary/
+  arena/     arena-store.ts (serwis root: kolumny, runda, po kolei/równolegle, Stop, saveRound → Run),
+             load-analysis.ts (warm/cold/reload), column-editor.ts,
+             column-output.ts (GenerationView — ten sam komponent na żywo i w historii), arena-page.*
+  suites/    suite-runner.ts (serwis root + progressCells), suite-editor.ts, suite-run-panel.ts, suites-page.*
+  history/   run-stats.ts (configTotals), run-compare.ts (compareRuns), run-totals.ts, run-answers.ts,
+             prompt-picker.ts, history-page.*, run-page.* (/history/:id), compare-page.* (/history/compare?a=&b=)
+  …          kolejne widoki: judge/, ratings/, lab/, summary/
 ```
 
 Wykresy: kolory kolumn to `--series-1..4` w `src/styles.css` (paleta sprawdzona walidatorem CVD dla jasnego
@@ -68,7 +79,8 @@ Przed użyciem nowego pola sprawdź docs.ollama.com i odpowiedź działającego 
 - Domyślny `num_ctx` to 4096 (widać w `/api/ps`), choć qwen3 obsługuje 40 960.
 - `think`: boolean albo poziom z `/api/show` → `thinking.values`. `thinking.values: [false]` = brak thinkingu
   (llama3.2); `think: true` do takiego modelu → HTTP 400. `format` (JSON Schema) działa razem z `think`.
-- Wyładowanie: `POST /api/chat` z `messages: []` i `keep_alive: 0` → `done_reason: "unload"`.
+- Wyładowanie: `POST /api/chat` z `messages: []` i `keep_alive: 0` → `done_reason: "unload"`. Jest asynchroniczne:
+  model znika z `/api/ps` dopiero po kilku sekundach (wcześniej ma `expires_at` ≈ teraz).
 
 Zmierzone (Ollama 0.40.24, RTX 4070 12 GB):
 - `load_duration`: model w pamięci 2–25 ms, zimny start 1–30 s. Dwa równoległe żądania przy zimnym starcie
@@ -79,6 +91,7 @@ Zmierzone (Ollama 0.40.24, RTX 4070 12 GB):
   abort `fetch` przez proxy faktycznie zatrzymuje generowanie na serwerze.
 - `temperature: 0` → `seed` bez znaczenia (identyczny tekst). `temperature: 1` + ten sam `seed` → identyczny tekst.
 - Pierwsze generowanie po załadowaniu bywa wielokrotnie wolniejsze (qwen3: 2,6 tok/s zamiast 87).
+- gemma3:4b sama w VRAM: ~140 tok/s generowania. Przy trzech modelach naraz (~11,7 GB) prompt szedł ~5 tok/s.
 
 ## Decyzje projektowe (z zaakceptowanego planu)
 
@@ -93,11 +106,28 @@ Zmierzone (Ollama 0.40.24, RTX 4070 12 GB):
 - Stabilność sędziego: domyślnie `temperature: 0.7` + przebieg kontrolny na 0.
 - Stan areny i wykonawca zestawów to serwisy `providedIn: 'root'` (generowanie przeżywa zmianę widoku).
   Bieżące kolumny w `localStorage`; przebiegi, zestawy, oceny, eksperymenty w IndexedDB (`idb`).
-- Import JSON zastępuje rekordy o tym samym `id` i raportuje „dodano / zastąpiono”.
+- Import JSON zastępuje rekordy o tym samym `id` i raportuje „dodano / zastąpiono”. Jeden format pliku dla zestawów
+  i przebiegów; brakujące opcjonalne pola promptu = '' (zestaw da się napisać ręcznie).
+
+Etap 3:
+- Przebieg **nie zapisuje linii NDJSON z tokenami** — tylko ich liczbę (`lineCount`) i ostatnią linię (`final`).
+  Czasy klienta zapisane jako odstępy w ms (`ttftMs`, `firstContentMs`, `wallMs`). Zmierzone: 16 odpowiedzi = 24 KB
+  zamiast ~300 KB (z thinkingiem byłoby kilka MB na przebieg).
+- System prompt promptu z zestawu jest **doklejany** po system prompcie kolumny (`\n\n`), nie zastępuje go.
+- Zestaw po kolei = konfiguracja przechodzi przez wszystkie prompty, potem następna (model ładuje się raz).
+  Równolegle = wszystkie konfiguracje naraz, każda po swoich promptach.
+- Konfiguracje zestawu to kolumny areny (zaznaczane w panelu); edycja konfiguracji tylko w Arenie.
+- Przebieg zapisuje się na starcie i po każdej odpowiedzi; brakująca para prompt × konfiguracja = przerwany.
+  Widoki trwającego przebiegu biorą go z `SuiteRunner.run()`, nie z bazy (tam jest starsza migawka).
+- Arena i zestaw nie mogą działać jednocześnie (blokują to strony, serwisy nie wstrzykują się nawzajem).
+- Średnia szybkość generowania = Σ tokenów / Σ czasu generowania (nie średnia z tok/s); średnie tylko z `done`.
+- Porównanie przebiegów: prompty po treści (+ system), konfiguracje po `sameSettings`; „identyczne” tylko dla par `done`.
+- `linkedSignal`: kopia robocza zestawu, wybór kolumn w panelu, wybrany prompt (wariant z `previous` — zachowuje
+  wybór, gdy dochodzą nowe odpowiedzi).
 
 ## Zależności
 
-Runtime: tylko `idb` (od etapu 3). Dev: to, co dał `ng new`, plus `fake-indexeddb` (testy IndexedDB) i
+Runtime: tylko `idb` 8. Dev: to, co dał `ng new`, plus `fake-indexeddb` 6 (testy IndexedDB) i
 `@playwright/test` (e2e, etap 7). Każda inna paczka wymaga uzasadnienia i zgody użytkownika.
 
 ## Testy
@@ -107,6 +137,9 @@ Runtime: tylko `idb` (od etapu 3). Dev: to, co dał `ng new`, plus `fake-indexed
   podmieniaj przez `{ provide: OllamaClient, useValue: fake }` (zob. `arena-store.spec.ts`).
 - `src/test-setup.ts` przywraca `localStorage` z jsdom — Node 26 przesłania go własnym (undefined bez flagi).
 - Efekty (`effect`) w testach uruchamia `TestBed.tick()`.
+- IndexedDB w testach: `import 'fake-indexeddb/auto'` i w `beforeEach` `globalThis.indexedDB = new IDBFactory()`
+  (świeża baza na test, zob. `db.spec.ts`). Serwisy używające bazy dostają fake `{ provide: Database, useValue }`.
+- Angular usuwa węzły tekstowe złożone z samych białych znaków między elementami: `<b>x:</b> <span>` traci spację.
 - E2E (etap 7): Playwright w `e2e/`, Ollama zamockowana przez `page.route`.
 
 ## Warstwa edukacyjna
@@ -121,7 +154,7 @@ Każdy etap: `ng build` bez błędów → zielone `ng test` → prettier → com
 
 1. ✅ Szkielet, proxy, rdzeń Ollamy (NDJSON, klient, statystyki), widok Modele.
 2. ✅ Arena: kolumny 2–4, parametry, tryby po kolei/równolegle, Stop, thinking, surowe dane, wykresy, ostrzeżenie o przeładowaniu.
-3. Zestawy, IndexedDB, historia, porównanie przebiegów, eksport/import, przykładowy zestaw.
+3. ✅ Zestawy, IndexedDB, historia, porównanie przebiegów, eksport/import, przykładowy zestaw.
 4. Sędzia: rubryka, anonimizacja, JSON Schema, walidacja i ponowienia, listwise/pairwise, ostrzeżenia, podgląd promptu.
 5. Moje oceny na ślepo i metryki zgodności.
 6. Laboratorium biasów i podsumowanie.

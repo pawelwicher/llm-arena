@@ -5,6 +5,11 @@
       <a [routerLink]="link.path" routerLinkActive="active">{{ link.label }}</a>
     }
   </nav>
+  @if (suiteProgress(); as progress) {
+    <a class="progress" [routerLink]="['/history', progress.id]" title="Trwa przebieg zestawu">
+      ● {{ progress.text }}
+    </a>
+  }
 </header>
 <main>
   <router-outlet />

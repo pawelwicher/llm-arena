@@ -4,6 +4,7 @@ import {
   createColumn,
   describeConfig,
   parseStoredColumns,
+  sameSettings,
 } from './column-config';
 
 const base: ColumnConfig = { id: 'c1', model: 'qwen3:8b', system: '', options: {} };
@@ -44,6 +45,29 @@ describe('buildChatRequest', () => {
     const request = buildChatRequest({ ...base, system: '  ', options: { top_p: NaN } }, 'x');
     expect(request.messages).toHaveLength(1);
     expect(request.options).toBeUndefined();
+  });
+
+  it('appends the prompt system message after the column system message', () => {
+    const request = buildChatRequest({ ...base, system: 'Krótko. ' }, 'Dane?', ' Tylko JSON.');
+    expect(request.messages).toEqual([
+      { role: 'system', content: 'Krótko.\n\nTylko JSON.' },
+      { role: 'user', content: 'Dane?' },
+    ]);
+    expect(buildChatRequest(base, 'Dane?', 'Tylko JSON.').messages[0]).toEqual({
+      role: 'system',
+      content: 'Tylko JSON.',
+    });
+  });
+});
+
+describe('sameSettings', () => {
+  it('compares everything except the id', () => {
+    const a: ColumnConfig = { ...base, think: false, options: { temperature: 0 } };
+    expect(sameSettings(a, { ...a, id: 'other' })).toBe(true);
+    expect(sameSettings(a, { ...a, options: { temperature: 0.7 } })).toBe(false);
+    expect(sameSettings(a, { ...a, options: { temperature: 0, seed: 1 } })).toBe(false);
+    expect(sameSettings(a, { ...a, think: true })).toBe(false);
+    expect(sameSettings(a, { ...a, model: 'gemma3:4b' })).toBe(false);
   });
 });
 

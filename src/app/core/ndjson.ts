@@ -1,3 +1,4 @@
+import { isRecord } from './guards';
 import { ChatChunk } from './ollama-api';
 
 // NDJSON (newline-delimited JSON): każda linia to osobny obiekt JSON.
@@ -64,10 +65,6 @@ export function parseChatLine(raw: string): StreamEvent {
     return { type: 'chunk', raw, chunk: value };
   }
   return { type: 'error', raw, message: `Nieoczekiwany kształt linii: ${raw.slice(0, 80)}` };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isChatChunk(value: unknown): value is ChatChunk {

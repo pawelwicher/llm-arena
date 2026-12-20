@@ -1,12 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { describeConfig } from '../core/column-config';
-import { computeStats, GenerationStatus } from '../core/generation';
+import { ColumnConfig, describeConfig } from '../core/column-config';
+import { GenerationResult, GenerationStatus, resultStats } from '../core/generation';
+import { ChatRequest } from '../core/ollama-api';
 import { streamingBody } from '../core/ollama-client';
 import { formatInteger, formatMs, formatTps } from '../shared/format';
-import { ColumnRun } from './arena-store';
 import { LoadKind } from './load-analysis';
 
-const STATUS_LABELS: Record<GenerationStatus | 'waiting', string> = {
+/** Co pokazuje kolumna: na żywo w arenie albo z zapisanego przebiegu. */
+export interface GenerationView {
+  config: ColumnConfig;
+  request: ChatRequest;
+  /** Brak = czeka na swoją kolej. */
+  result?: GenerationResult;
+  /** Wszystkie linie NDJSON — tylko na żywo. Zapisany przebieg ma tylko ostatnią (result.final). */
+  rawLines?: string[];
+}
+
+export const STATUS_LABELS: Record<GenerationStatus | 'waiting', string> = {
   waiting: 'w kolejce',
   streaming: 'generuje…',
   done: 'gotowe',
@@ -36,7 +46,7 @@ interface StatRow {
   selector: 'app-column-output',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (run(); as run) {
+    @if (view(); as view) {
       <div class="status">
         <span class="badge" [class]="status()">{{ statusLabel() }}</span>
         <span class="muted config" [title]="configText()">{{ configText() }}</span>
@@ -45,20 +55,20 @@ interface StatRow {
         }
       </div>
 
-      @if (run.state?.thinking; as thinking) {
+      @if (result()?.thinking; as thinking) {
         <details class="thinking" [open]="thinkingLive()">
           <summary>Thinking ({{ thinking.length }} znaków)</summary>
           <pre>{{ thinking }}</pre>
         </details>
       }
 
-      @if (run.state?.content; as content) {
+      @if (result()?.content; as content) {
         <pre class="answer">{{ content }}</pre>
       } @else if (status() === 'done' || status() === 'incomplete') {
         <p class="muted">(pusta odpowiedź{{ emptyHint() }})</p>
       }
 
-      @if (run.state?.error; as error) {
+      @if (result()?.error; as error) {
         <p class="error">{{ error }}</p>
       }
 
@@ -76,11 +86,17 @@ interface StatRow {
       }
 
       <details class="raw">
-        <summary>Surowa komunikacja ({{ run.state?.rawLines?.length ?? 0 }} linii NDJSON)</summary>
+        <summary>Surowa komunikacja ({{ result()?.lineCount ?? 0 }} linii NDJSON)</summary>
         <h3>Żądanie <code>POST /api/chat</code></h3>
         <pre>{{ requestJson() }}</pre>
-        <h3>Odpowiedź — każda linia to osobny JSON</h3>
-        <pre class="lines">{{ rawText() }}</pre>
+        @if (view.rawLines) {
+          <h3>Odpowiedź — każda linia to osobny JSON</h3>
+          <pre class="lines">{{ rawText() }}</pre>
+        } @else if (rawText()) {
+          <h3>Ostatnia linia odpowiedzi — z metrykami serwera</h3>
+          <pre class="lines">{{ rawText() }}</pre>
+          <p class="muted">Linie z pojedynczymi tokenami nie są zapisywane w przebiegu.</p>
+        }
       </details>
     } @else {
       <p class="muted">Tu pojawi się odpowiedź.</p>
@@ -105,25 +121,6 @@ interface StatRow {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-    .badge {
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 0.05rem 0.5rem;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-    }
-    .badge.streaming,
-    .badge.waiting {
-      color: var(--accent);
-      border-color: var(--accent-border);
-    }
-    .badge.error,
-    .badge.incomplete {
-      color: var(--error);
-    }
-    .badge.stopped {
-      color: var(--warn);
     }
     .thinking {
       margin-bottom: 0.5rem;
@@ -170,42 +167,47 @@ interface StatRow {
   `,
 })
 export class ColumnOutput {
-  readonly run = input<ColumnRun>();
+  readonly view = input<GenerationView>();
   readonly loadKind = input<LoadKind>();
   readonly stopped = output<void>();
 
-  protected readonly status = computed(() => this.run()?.state?.status ?? 'waiting');
+  protected readonly result = computed(() => this.view()?.result);
+  protected readonly status = computed(() => this.result()?.status ?? 'waiting');
   protected readonly statusLabel = computed(() => STATUS_LABELS[this.status()]);
 
   protected readonly configText = computed(() => {
-    const run = this.run();
-    return run ? `${run.config.model} · ${describeConfig(run.config)}` : '';
+    const view = this.view();
+    return view ? `${view.config.model} · ${describeConfig(view.config)}` : '';
   });
 
   /** Thinking jest rozwinięty, dopóki model myśli; zwija się, gdy zaczyna płynąć odpowiedź. */
   protected readonly thinkingLive = computed(() => {
-    const state = this.run()?.state;
-    return state?.status === 'streaming' && state.content === '';
+    const result = this.result();
+    return result?.status === 'streaming' && result.content === '';
   });
 
   protected readonly emptyHint = computed(() =>
-    this.run()?.state?.final?.done_reason === 'length'
+    this.result()?.final?.done_reason === 'length'
       ? ' — limit num_predict wyczerpał się na thinkingu'
       : '',
   );
 
   protected readonly requestJson = computed(() => {
-    const run = this.run();
-    return run ? JSON.stringify(streamingBody(run.request), null, 2) : '';
+    const view = this.view();
+    return view ? JSON.stringify(streamingBody(view.request), null, 2) : '';
   });
 
-  protected readonly rawText = computed(() => this.run()?.state?.rawLines.join('\n') ?? '');
+  protected readonly rawText = computed(() => {
+    const view = this.view();
+    if (view?.rawLines) return view.rawLines.join('\n');
+    return view?.result?.final ? JSON.stringify(view.result.final) : '';
+  });
 
   protected readonly statRows = computed((): StatRow[] => {
-    const state = this.run()?.state;
+    const result = this.result();
     // Zatrzymana, zanim przyszła jakakolwiek linia (np. jeszcze w kolejce) — nie ma czego mierzyć.
-    if (!state || (state.status === 'stopped' && state.rawLines.length === 0)) return [];
-    const stats = computeStats(state);
+    if (!result || (result.status === 'stopped' && result.lineCount === 0)) return [];
+    const stats = resultStats(result);
     const rows: StatRow[] = [];
     const server = stats.server;
     const load = this.loadKind();
@@ -221,7 +223,7 @@ export class ColumnOutput {
       value: formatMs(stats.ttftMs),
       hint: 'Mierzone w przeglądarce od wysłania żądania. Obejmuje ładowanie, kolejkę i przetworzenie promptu.',
     });
-    if (state.thinking) {
+    if (result.thinking) {
       rows.push({
         label: 'Pierwszy token odpowiedzi',
         value: formatMs(stats.firstContentMs),

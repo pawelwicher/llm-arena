@@ -1,0 +1,28 @@
+.back {
+  margin: 0 0 0.5rem;
+}
+
+.title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex: none;
+}
+
+h2 {
+  margin-bottom: 0.75rem;
+}
+
+.system {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  margin: 0.75rem 0 0;
+}

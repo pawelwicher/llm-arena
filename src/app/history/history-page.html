@@ -1,0 +1,106 @@
+<h1>Historia przebiegów</h1>
+
+<app-explain-box>
+  <p>
+    Przebieg zapisuje kopię konfiguracji i promptów z chwili uruchomienia, więc późniejsza edycja
+    zestawu albo kolumn areny go nie zmienia.
+  </p>
+  <p>
+    Zapisujemy treść odpowiedzi, thinking, czasy zmierzone w przeglądarce i ostatnią linię
+    strumienia z metrykami serwera. Linie z pojedynczymi tokenami pomijamy — jedna odpowiedź z
+    thinkingiem to ich około tysiąca, więc przebieg ważyłby megabajty.
+  </p>
+  <p>
+    Zaznacz dwa przebiegi, żeby je porównać — np. tę samą konfigurację uruchomioną dwa razy, żeby
+    sprawdzić, czy odpowiedzi się powtarzają. Import zastępuje rekordy o tym samym id, więc ponowny
+    import tego samego pliku niczego nie dubluje.
+  </p>
+</app-explain-box>
+
+@if (loadError(); as error) {
+  <p class="error">Nie udało się odczytać bazy: {{ error }}</p>
+}
+@if (actionError(); as error) {
+  <p class="error">{{ error }}</p>
+}
+
+<section class="card">
+  <div class="toolbar">
+    <button type="button" class="primary" (click)="compare()" [disabled]="selectedCount() !== 2">
+      Porównaj zaznaczone
+    </button>
+    <button type="button" (click)="exportSelected()" [disabled]="selectedCount() === 0">
+      Eksportuj zaznaczone
+    </button>
+    <span class="muted">Zaznaczono: {{ selectedCount() }}</span>
+    <app-import-button class="import" (imported)="reload()" />
+  </div>
+
+  @if (rows().length > 0) {
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th><span class="visually-hidden">Zaznacz</span></th>
+            <th>Data</th>
+            <th>Nazwa</th>
+            <th>Źródło</th>
+            <th>Konfiguracje</th>
+            <th class="num">Odpowiedzi</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr [class.selected]="row.selected">
+              <td>
+                <input
+                  type="checkbox"
+                  [checked]="row.selected"
+                  (change)="toggle(row.id)"
+                  [attr.aria-label]="'Zaznacz ' + row.name"
+                />
+              </td>
+              <td class="date">{{ row.date }}</td>
+              <td>
+                <a [routerLink]="['/history', row.id]">{{ row.name }}</a>
+                @if (row.running) {
+                  <span class="chip chip-accent">trwa</span>
+                }
+              </td>
+              <td>
+                <span class="chip">{{ row.source }}</span>
+                <span class="chip">{{ row.mode }}</span>
+              </td>
+              <td>
+                @for (model of row.models; track model.key) {
+                  <span class="chip">{{ model.label }}</span>
+                }
+              </td>
+              <td class="num">
+                {{ row.answers }}
+                @if (row.incomplete) {
+                  <span
+                    class="warn"
+                    title="Przebieg zatrzymano, zanim doszedł do wszystkich promptów"
+                  >
+                    · przerwany
+                  </span>
+                }
+              </td>
+              <td class="row-actions">
+                <button type="button" class="link" (click)="exportOne(row.id)">eksport</button>
+                <button type="button" class="link" (click)="remove(row.id)">usuń</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!loading()) {
+    <p class="muted">
+      Brak przebiegów. Uruchom zestaw w widoku <a routerLink="/suites">Zestawy</a> albo zapisz rundę
+      w <a routerLink="/arena">Arenie</a>.
+    </p>
+  }
+</section>

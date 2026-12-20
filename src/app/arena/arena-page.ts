@@ -1,13 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
-import { computeStats, GenerationStats } from '../core/generation';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  resource,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { RunMode } from '../core/domain';
+import { computeStats, GenerationStats, resultStats, toResult } from '../core/generation';
 import { gpuShare, isChatModel } from '../core/model-facts';
-import { OllamaClient } from '../core/ollama-client';
+import { errorMessage, OllamaClient } from '../core/ollama-client';
 import { BarChart, BarDatum, Better } from '../shared/bar-chart';
 import { ExplainBox } from '../shared/explain-box';
 import { formatBytes, formatInteger, formatMs, formatPercent, formatTps } from '../shared/format';
-import { ArenaStore, RunMode } from './arena-store';
+import { SuiteRunner } from '../suites/suite-runner';
+import { ArenaStore } from './arena-store';
 import { ColumnEditor } from './column-editor';
-import { ColumnOutput } from './column-output';
+import { ColumnOutput, GenerationView } from './column-output';
 import { classifyLoads, LoadKind } from './load-analysis';
 
 interface ChartSpec {
@@ -38,7 +48,7 @@ const CHARTS: ChartSpec[] = [
 
 @Component({
   selector: 'app-arena-page',
-  imports: [ExplainBox, ColumnEditor, ColumnOutput, BarChart],
+  imports: [ExplainBox, ColumnEditor, ColumnOutput, BarChart, RouterLink],
   templateUrl: './arena-page.html',
   styleUrl: './arena-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +56,7 @@ const CHARTS: ChartSpec[] = [
 export class ArenaPage {
   private readonly ollama = inject(OllamaClient);
   protected readonly store = inject(ArenaStore);
+  private readonly suiteRunner = inject(SuiteRunner);
 
   private readonly installed = resource({
     loader: ({ abortSignal }) => this.ollama.listModels(abortSignal),
@@ -60,6 +71,7 @@ export class ArenaPage {
   /** Dlaczego nie można teraz uruchomić — albo undefined, gdy można. */
   protected readonly runBlocker = computed(() => {
     if (this.store.running()) return 'Trwa runda.';
+    if (this.suiteRunner.running()) return 'Trwa przebieg zestawu — zaczekaj albo go zatrzymaj.';
     if (!this.store.prompt().trim()) return 'Wpisz prompt.';
     const missing = this.store.columns().findIndex((c) => !c.model);
     return missing >= 0 ? `Wybierz model w kolumnie ${missing + 1}.` : undefined;
@@ -83,12 +95,22 @@ export class ArenaPage {
     const round = this.store.round();
     const kinds = this.loadKinds();
     return new Map(
-      (round?.columns ?? []).map((run) => [
-        run.config.id,
-        { run, loadKind: kinds.get(run.config.id) },
-      ]),
+      (round?.columns ?? []).map((run) => {
+        const view: GenerationView = {
+          config: run.config,
+          request: run.request,
+          result: run.state ? toResult(run.state) : undefined,
+          rawLines: run.state?.rawLines,
+        };
+        return [run.config.id, { view, loadKind: kinds.get(run.config.id) }];
+      }),
     );
   });
+
+  protected readonly canSave = computed(
+    () => !!this.store.round() && !this.store.running() && !this.store.savedRunId(),
+  );
+  protected readonly saveError = signal<string | undefined>(undefined);
 
   protected readonly reloads = computed(() => {
     const round = this.store.round();
@@ -106,14 +128,13 @@ export class ArenaPage {
   protected readonly roundMode = computed((): RunMode | undefined => this.store.round()?.mode);
 
   protected readonly charts = computed(() => {
-    const round = this.store.round();
-    const finished = round?.columns.filter((c) => c.state?.final);
-    if (!round || !finished || finished.length === 0) return undefined;
+    const columns = [...this.outputs().values()].map(({ view }) => view);
+    if (!columns.some((view) => view.result?.final)) return undefined;
     return CHARTS.map((chart) => ({
       ...chart,
-      data: round.columns.map((run, index): BarDatum => ({
-        label: `#${index + 1} ${run.config.model}`,
-        value: run.state ? chart.pick(computeStats(run.state)) : undefined,
+      data: columns.map((view, index): BarDatum => ({
+        label: `#${index + 1} ${view.config.model}`,
+        value: view.result ? chart.pick(resultStats(view.result)) : undefined,
         series: index,
       })),
     }));
@@ -138,5 +159,14 @@ export class ArenaPage {
 
   protected run(): void {
     if (!this.runBlocker()) void this.store.run();
+  }
+
+  protected async save(): Promise<void> {
+    this.saveError.set(undefined);
+    try {
+      await this.store.saveRound();
+    } catch (error) {
+      this.saveError.set(`Nie udało się zapisać: ${errorMessage(error)}`);
+    }
   }
 }

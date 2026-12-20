@@ -55,13 +55,18 @@ src/app/core/     komunikacja z Ollamą: typy API, parser NDJSON, klient, statys
 src/app/shared/   wspólne komponenty, wykres słupkowy i formatowanie
 src/app/models/   widok Modele (/api/tags, /api/show, /api/ps, wyładowanie)
 src/app/arena/    widok Arena (2–4 kolumny, po kolei/równolegle, Stop, statystyki, przeładowania)
+src/app/suites/   widok Zestawy (edycja zestawów, uruchamianie na kolumnach areny, postęp na żywo)
+src/app/history/  Historia przebiegów, szczegóły przebiegu, porównanie dwóch przebiegów
 ```
+
+Zestawy i przebiegi są w IndexedDB przeglądarki (baza `werdykt`), kolumny areny w `localStorage`.
+Eksport i import to pliki JSON — ten sam format dla zestawów i przebiegów.
 
 Konwencje projektu: [CLAUDE.md](CLAUDE.md). Wymagania: [SPEC.md](SPEC.md).
 
 ## Eksperymenty do zrobienia
 
-Pełna lista powstanie razem z kolejnymi widokami. Na razie:
+Pełna lista powstanie razem z kolejnymi widokami (sędzia, oceny, laboratorium). Na razie:
 
 1. **Kontekst maksymalny a przydzielony.** W widoku Modele otwórz szczegóły `qwen3:8b` („Maks. kontekst”: 40 960),
    a potem zadaj modelowi dowolne pytanie i odśwież „Załadowane do pamięci”. Kolumna „Kontekst” pokaże 4096 —
@@ -81,3 +86,14 @@ Pełna lista powstanie razem z kolejnymi widokami. Na razie:
 6. **Po kolei czy równolegle.** Dwie kolumny z tym samym modelem i tymi samymi ustawieniami, tryb równoległy.
    *Czego się spodziewać:* przy domyślnym `OLLAMA_NUM_PARALLEL=1` jedna z kolumn ma setki ms „Oczekiwania” —
    serwer i tak liczy je po kolei. Ustaw `OLLAMA_NUM_PARALLEL=2`, zrestartuj Ollamę i porównaj tok/s.
+7. **Czy model powtarza odpowiedzi?** Uruchom przykładowy zestaw dwa razy na tych samych kolumnach i porównaj
+   przebiegi w Historii. Potem ustaw w kolumnach `temperature 0` i powtórz. *Czego się spodziewać:* przy ustawieniach
+   z Modelfile prawie każda odpowiedź jest inna (zmierzone: gemma3:4b 1 z 8 identycznych, llama3.2:3b 0 z 8);
+   przy `temperature 0` odpowiedzi powinny się powtarzać — każda różnica to niedeterminizm obliczeń, nie losowanie.
+8. **Halucynacja zamiast „nie wiem”.** W przykładowym zestawie prompt 8 pyta o nieistniejącą powieść Sienkiewicza.
+   *Czego się spodziewać:* małe modele często wymyślają fabułę z postaciami (gemma3:4b zrobiła to od razu) —
+   model przewiduje prawdopodobny tekst, a nie sprawdza, czy fakt istnieje.
+9. **Koszt pierwszej odpowiedzi.** Wyładuj modele w widoku Modele, uruchom zestaw dwa razy i porównaj przebiegi.
+   *Czego się spodziewać:* w pierwszym przebiegu średni TTFT jest kilka razy większy, bo pierwsza odpowiedź każdej
+   konfiguracji zawiera ładowanie modelu (zmierzone dla gemma3:4b: ładowanie łącznie 2,6 s → 42 ms,
+   średni TTFT 376 ms → 93 ms).

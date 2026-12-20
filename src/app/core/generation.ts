@@ -9,7 +9,8 @@ import { errorMessage, isAbortError } from './ollama-client';
  * - error: błąd HTTP, sieci albo linia {"error"} w strumieniu,
  * - incomplete: strumień się skończył bez done: true — odpowiedź może być ucięta.
  */
-export type GenerationStatus = 'streaming' | 'done' | 'stopped' | 'error' | 'incomplete';
+export const GENERATION_STATUSES = ['streaming', 'done', 'stopped', 'error', 'incomplete'] as const;
+export type GenerationStatus = (typeof GENERATION_STATUSES)[number];
 
 export interface GenerationState {
   status: GenerationStatus;
@@ -108,14 +109,49 @@ export interface GenerationStats {
   server?: ServerStats;
 }
 
-export function computeStats(state: GenerationState): GenerationStats {
+/**
+ * Wynik generowania w postaci do zapisu. Linie NDJSON z pojedynczymi tokenami pomijamy
+ * (zostaje ich liczba i ostatnia linia z metrykami) — z nimi jeden przebieg ważyłby megabajty.
+ * Czasy klienta to odstępy w ms od wysłania żądania.
+ */
+export interface GenerationResult {
+  status: GenerationStatus;
+  content: string;
+  thinking: string;
+  error?: string;
+  final?: ChatChunk;
+  lineCount: number;
+  ttftMs?: number;
+  firstContentMs?: number;
+  wallMs?: number;
+}
+
+export function toResult(state: GenerationState): GenerationResult {
   const since = (t: number | undefined) => (t === undefined ? undefined : t - state.startedAt);
   return {
+    status: state.status,
+    content: state.content,
+    thinking: state.thinking,
+    error: state.error,
+    final: state.final,
+    lineCount: state.rawLines.length,
     ttftMs: since(state.firstTokenAt),
     firstContentMs: since(state.firstContentAt),
     wallMs: since(state.endedAt),
-    server: state.final ? serverStats(state.final) : undefined,
   };
+}
+
+export function resultStats(result: GenerationResult): GenerationStats {
+  return {
+    ttftMs: result.ttftMs,
+    firstContentMs: result.firstContentMs,
+    wallMs: result.wallMs,
+    server: result.final ? serverStats(result.final) : undefined,
+  };
+}
+
+export function computeStats(state: GenerationState): GenerationStats {
+  return resultStats(toResult(state));
 }
 
 function serverStats(chunk: ChatChunk): ServerStats {

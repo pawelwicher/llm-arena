@@ -1,4 +1,12 @@
-import { formatBytes, formatExpiry, formatInteger, formatMs, formatTps } from './format';
+import {
+  excerpt,
+  formatBytes,
+  formatDateTime,
+  formatExpiry,
+  formatInteger,
+  formatMs,
+  formatTps,
+} from './format';
 
 const NBSP = '\u00a0';
 
@@ -27,5 +35,16 @@ describe('format', () => {
     const now = Date.parse('2026-12-20T14:00:00Z');
     expect(formatExpiry('2026-12-20T14:05:00Z', now)).toBe('za 5 minut');
     expect(formatExpiry('2318-01-01T00:00:00Z', now)).toBe('bez limitu');
+  });
+
+  it('formats a date in the local time zone', () => {
+    const local = new Date(2026, 11, 20, 17, 5).toISOString();
+    expect(formatDateTime(local)).toBe('20 gru 2026, 17:05');
+    expect(formatDateTime('nie data')).toBe('—');
+  });
+
+  it('shortens text to one line', () => {
+    expect(excerpt('Ala\n  ma   kota', 20)).toBe('Ala ma kota');
+    expect(excerpt('abcdefghij', 5)).toBe('abcd…');
   });
 });
