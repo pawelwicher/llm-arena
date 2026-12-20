@@ -1,4 +1,10 @@
-import { Criterion } from '../core/domain';
+/** Kryterium rubryki. `id` to klucz w JSON-ie sędziego (ASCII), `name` widzi użytkownik. */
+export interface Criterion {
+  id: string;
+  name: string;
+  description: string;
+  weight: number;
+}
 
 export const DEFAULT_CRITERIA: readonly Criterion[] = [
   {
@@ -72,4 +78,31 @@ export function weightedScore(
     weights += criterion.weight;
   }
   return weights > 0 ? weighted / weights : undefined;
+}
+
+/** Średnia ważona każdej odpowiedzi w werdykcie (id odpowiedzi → ocena 1–10). */
+export function verdictScores(
+  scores: Record<string, Record<string, number>>,
+  criteria: readonly Criterion[],
+): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const [answerId, byCriterion] of Object.entries(scores)) {
+    const score = weightedScore(byCriterion, criteria);
+    if (score !== undefined) result[answerId] = score;
+  }
+  return result;
+}
+
+/**
+ * Zwycięzca wynikający z ocen: odpowiedź z najwyższą średnią ważoną albo 'tie' przy równych.
+ * Bywa inny niż zwycięzca wskazany przez sędziego — model nie liczy średnich, tylko pisze tokeny.
+ */
+export function winnerByScores(
+  scores: Record<string, Record<string, number>>,
+  criteria: readonly Criterion[],
+): string {
+  const ranked = Object.entries(verdictScores(scores, criteria)).sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 0) return 'tie';
+  if (ranked.length > 1 && ranked[0][1] === ranked[1][1]) return 'tie';
+  return ranked[0][0];
 }

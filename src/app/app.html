@@ -5,20 +5,8 @@
       <a [routerLink]="link.path" routerLinkActive="active">{{ link.label }}</a>
     }
   </nav>
-  @if (suiteProgress(); as progress) {
-    <a class="progress" [routerLink]="['/history', progress.id]" title="Trwa przebieg zestawu">
-      ● {{ progress.text }}
-    </a>
-  }
-  @if (judgeProgress(); as progress) {
-    <a
-      class="progress"
-      [routerLink]="progress.lab ? '/lab' : '/judge'"
-      [queryParams]="{ run: progress.runId }"
-      title="Trwa ocena sędziego"
-    >
-      ● {{ progress.text }}
-    </a>
+  @if (activity(); as activity) {
+    <a class="progress" [routerLink]="activity.path">● {{ activity.text }}</a>
   }
 </header>
 <main>

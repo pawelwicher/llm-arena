@@ -9,8 +9,8 @@
   <p>
     <strong>Maks. kontekst</strong> to długość tekstu, na jakiej model trenowano, ale Ollama
     przydziela domyślnie mniej (<code>num_ctx</code> 4096) — faktyczną wartość widać w kolumnie
-    „Kontekst” modelu załadowanego do pamięci. Dłuższy prompt Ollama obcina bez żadnego błędu, a
-    wiadomość systemowa z początku rozmowy przepada.
+    „Kontekst” modelu załadowanego do pamięci. Dłuższy prompt część modeli obcina bez żadnego błędu
+    (wiadomość systemowa z początku rozmowy przepada), a część odrzuca błędem HTTP 400.
   </p>
   <p>
     Model trafia do pamięci przy pierwszym żądaniu i zostaje w niej przez

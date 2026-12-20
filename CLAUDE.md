@@ -1,6 +1,7 @@
 # Werdykt — konwencje projektu
 
-Edukacyjna arena lokalnych modeli Ollama z sędzią LLM. Pełne wymagania: [SPEC.md](SPEC.md).
+Edukacyjna arena lokalnych modeli Ollama z sędzią LLM. Wymagania pierwotnej wersji: [SPEC.md](SPEC.md) —
+użytkownik potem ją uprościł (zob. „Uproszczenie” niżej); pełna wersja jest pod tagiem `pelna-wersja`.
 Najważniejsze: kod ma **uczyć** — czytelność i zrozumienie są ważniejsze niż liczba funkcji.
 Użytkownik pisze po polsku; odpowiadaj po polsku.
 
@@ -33,11 +34,12 @@ Użytkownik pisze po polsku; odpowiadaj po polsku.
 ## Kod
 
 - TypeScript strict, **bez `any`**: `unknown` + type guardy (`isRecord` w `core/guards.ts`). Jedyny `as T` na granicy API
-  w `OllamaClient.requestJson` (poza rzutowaniem `event.target` w komponentach). Import JSON waliduje `core/transfer.ts`.
+  w `OllamaClient.requestJson` (poza rzutowaniem `event.target` w komponentach). Ustawienia z `localStorage`
+  czytają funkcje `parse…` (pole po polu, z wartością domyślną przy błędzie).
 - Identyfikatory po angielsku, UI po polsku. Komentarze po polsku i tylko tam, gdzie tłumaczą koncepcję LLM
   (np. czemu `num_predict` obejmuje thinking) — nie komentuj oczywistego kodu.
-- Logika w czystych funkcjach w osobnych plikach (`ndjson.ts`, `generation.ts`, `model-facts.ts`, …); komponenty są cienkie.
-  Czas (`performance.now()`), losowość (ziarno RNG) i I/O przekazuj jako argumenty, żeby funkcje dało się testować.
+- Logika w czystych funkcjach w osobnych plikach (`ndjson.ts`, `generation.ts`, `experiments.ts`, …); komponenty są cienkie.
+  Czas (`performance.now()`), losowość (`random`) i I/O przekazuj jako argumenty, żeby funkcje dało się testować.
 - Bez abstrakcji „na zapas”. Mało plików, dobre nazwy.
 - Bez bibliotek UI i wykresów: czysty CSS (zmienne w `src/styles.css`) i SVG.
 
@@ -45,42 +47,27 @@ Użytkownik pisze po polsku; odpowiadaj po polsku.
 
 ```
 src/app/
-  core/      komunikacja z Ollamą i model domeny
+  core/      komunikacja z Ollamą
              ollama-api.ts   typy API (pola udokumentowane vs „zaobserwowane” w 0.40.24 — te są opcjonalne)
              ndjson.ts       bajty → linie → zdarzenia strumienia (TextDecoder { stream: true }, niepełna linia)
              ollama-client.ts serwis fetch: listModels, showModel, listRunning, unload, streamChat (AsyncGenerator)
              generation.ts   reduktor stanu generowania + statystyki (ns → ms, tok/s, TTFT) + consumeStream
-             model-facts.ts  fakty o modelu z /api/show i /api/ps
-             column-config.ts ColumnConfig (model + parametry), buildChatRequest, sameSettings
-             domain.ts       Suite, SuitePrompt, Run, Generation (= GenerationResult + promptId/configId/request),
-                             JudgeEvaluation/JudgeVerdict, HumanRating, LabExperiment
-             db.ts           serwis IndexedDB (idb), otwierany leniwie; v1 wgrywa przykładowy zestaw, v2 dodaje
-                             evaluations/ratings/experiments (indeks runId); usunięcie przebiegu kasuje jego oceny
-             math.ts         mean, standardDeviation, pearson, spearman (rangi z remisami), createRandom (ziarno), shuffle
-             transfer.ts     format pliku eksportu (v2: suites, runs + evaluations/ratings/experiments przebiegów)
-                             i walidacja importu ze ścieżką błędu
-             sample-suite.ts 8 promptów po polsku (fakt, matematyka, kod, streszczenie, format, kreatywne,
-                             podchwytliwe, „nie wiem”) z wzorcami i kryteriami dla sędziego
-  shared/    explain-box.ts („Co tu widać?”), format.ts (liczby i daty po polsku, odmiana `formatCount`, excerpt), bar-chart.ts,
-             scatter-chart.ts (SVG, niceTicks), import-button.ts (import pliku → raport), download.ts,
-             run-selection.ts (runSelection(): przebiegi z ≥ 2 konfiguracjami, wybór przez ?run=)
+             model-facts.ts  fakty o modelu z /api/show i /api/ps, estimateTokens (znaki / 2,5)
+             column-config.ts ColumnConfig (model + parametry), buildChatRequest, parseStoredColumns
+  shared/    explain-box.ts („Co tu widać?”), format.ts (liczby po polsku, odmiana `formatCount`, STATUS_LABELS,
+             excerpt), bar-chart.ts (SVG)
   models/    widok Modele
-  arena/     arena-store.ts (serwis root: kolumny, runda, po kolei/równolegle, Stop, saveRound → Run),
-             load-analysis.ts (warm/cold/reload), column-editor.ts,
-             column-output.ts (GenerationView — ten sam komponent na żywo i w historii), arena-page.*
-  suites/    suite-runner.ts (serwis root + progressCells), suite-editor.ts, suite-run-panel.ts, suites-page.*
-  history/   run-stats.ts (configTotals), run-compare.ts (compareRuns), run-totals.ts, run-answers.ts,
-             prompt-picker.ts, history-page.*, run-page.* (/history/:id), compare-page.* (/history/compare?a=&b=)
-  judge/     rubric.ts (DEFAULT_CRITERIA, criterionKey, weightedScore), anonymize.ts (planJudging: jednostki
-             oceny + kolejność z ziarna), judge-prompt.ts (schemat, prompty, requestForUnit, retryMessages),
-             judge-validation.ts (parseVerdict → błędy pisane do modelu, toVerdictResult), judge-setup.ts
-             (ustawienia w localStorage, ostrzeżenia, createEvaluation), scoring.ts (judgeTotals, niespójność),
-             judge-runner.ts (runVerdict z ponowieniami + serwis root z kolejką ocen), judge-page.*,
-             rubric-editor.ts, evaluation-view.ts, verdict-card.ts
-  ratings/   agreement.ts (humanWinner, judgeAnswerScores, agreement, humanAverages), ratings-page.*
-  lab/       bias-analysis.ts (positionBias, lengthBias, stability, familyBias — czyste funkcje na zapisanych
-             ocenach), lab-results.ts (widoki wyników), lab-page.* (/lab?run=: uruchamianie eksperymentów)
-  summary/   summary.ts (summarize: sędzia + moje oceny + szybkość na konfigurację), summary-page.*
+  arena/     arena-store.ts (serwis root: kolumny, runda, po kolei/równolegle, Stop), load-analysis.ts
+             (warm/cold/reload), column-editor.ts, column-output.ts, arena-page.*
+  judge/     rubric.ts (Criterion, DEFAULT_CRITERIA, criterionKey, weightedScore, verdictScores, winnerByScores),
+             judge-prompt.ts (LABELS A/B, schemat, prompty, buildJudgeRequest, retryMessages),
+             judge-validation.ts (parseVerdict → błędy pisane do modelu, toVerdictResult),
+             judge-setup.ts (ustawienia w localStorage, ostrzeżenia, contextWarning),
+             judge-store.ts (runVerdict z ponowieniami, labelOrder, serwis root JudgeStore: pytanie → 2 odpowiedzi
+             → werdykt), judge-page.*, rubric-editor.ts, verdict-card.ts
+  experiments/ experiments.ts (5 definicji: plan żądań + raport z wynikami — czyste funkcje),
+             experiment-runner.ts (serwis root: wyładowanie, partie kroków po kolei/naraz, Stop; ustawienia kart
+             w localStorage), experiments-page.*
 docs/        architektura.html → architektura.pdf (node docs/render-pdf.mjs); aktualizuj po zmianach struktury
              przewodnik.html → przewodnik.pdf (node docs/render-pdf.mjs przewodnik): widoki ze zrzutami
              z docs/przewodnik/*.jpg; aktualizuj po zmianach UI
@@ -88,8 +75,8 @@ e2e/         ollama-mock.ts (atrapa /api/tags, /show, /ps, /chat przez page.rout
 ```
 
 Wykresy: kolory kolumn to `--series-1..4` w `src/styles.css` (paleta sprawdzona walidatorem CVD dla jasnego
-i ciemnego motywu). Kolor idzie za kolumną, nie za miejscem w rankingu. Przy słupku zawsze etykieta i wartość
-(w jasnym motywie kolory 2–4 mają kontrast < 3:1, więc sam kolor nie może nieść informacji).
+i ciemnego motywu). Kolor idzie za kolumną (w Sędzi — za modelem 1/2), nie za miejscem w rankingu. Przy słupku
+zawsze etykieta i wartość (w jasnym motywie kolory 2–4 mają kontrast < 3:1, więc sam kolor nie może nieść informacji).
 
 ## Ollama — ustalenia (zweryfikowane, nie zgaduj)
 
@@ -98,6 +85,7 @@ Przed użyciem nowego pola sprawdź docs.ollama.com i odpowiedź działającego 
 - Błąd w trakcie strumienia: linia `{"error": "…"}` przy HTTP 200. Strumień bez `done: true` = niekompletny.
 - Błędy HTTP: `{"error": "…"}` z kodem 4xx/5xx (404 nieznany model, 400 zły JSON).
 - `num_predict` obejmuje tokeny thinkingu — przy małym limicie odpowiedź może być pusta (`done_reason: "length"`).
+  qwen3:8b, „Ile to 17 × 24?”, limit 100: 100 tokenów myślenia, pusta odpowiedź; bez thinkingu — 4 tokeny.
 - Domyślny `num_ctx` to 4096 (widać w `/api/ps`), choć qwen3 obsługuje 40 960.
 - `think`: boolean albo poziom z `/api/show` → `thinking.values`. `thinking.values: [false]` = brak thinkingu
   (llama3.2); `think: true` do takiego modelu → HTTP 400. `format` (JSON Schema) działa razem z `think`.
@@ -106,118 +94,95 @@ Przed użyciem nowego pola sprawdź docs.ollama.com i odpowiedź działającego 
 - `format` (JSON Schema) wymusza kolejność pól, `enum` oraz `minimum`/`maximum` liczb całkowitych (prompt
   „oceń 0–100” dał oceny przycięte do zakresu). Pole tekstowe bez limitu potrafi się zapętlić (llama3.2 generowała
   > 3 min) — sędzia ma zawsze `num_predict` i `maxLength`, a walidacja obsługuje ucięty JSON.
-- Prompt dłuższy niż `num_ctx` jest obcinany **bez błędu** do ok. połowy kontekstu (ctx 1024 → 514 tokenów,
-  2048 → 1026), a wiadomość systemowa z początku przepada. Sędzia ma domyślnie `num_ctx: 8192` + ostrzeżenie.
+- Prompt dłuższy niż `num_ctx` — **zależy od modelu**. llama3.2 i qwen3 obcinają go **bez błędu** do ok. połowy
+  kontekstu (ctx 1024 → 514 tokenów, 2048 → 1026, 8192 → 4098), a wiadomość systemowa z początku przepada.
+  gemma3 zwraca HTTP 400 „the prompt is longer than the context length…”. Sędzia ma domyślnie `num_ctx: 8192`
+  + ostrzeżenie.
+- Polski tekst to ok. 2,4 znaku na token (gemma3, llama3.2, qwen3) — `estimateTokens` dzieli przez 2,5.
 
 Zmierzone (Ollama 0.40.24, RTX 4070 12 GB):
-- `load_duration`: model w pamięci 2–25 ms, zimny start 1–30 s. Dwa równoległe żądania przy zimnym starcie
-  pokazują OBA ~to samo `load_duration` (drugie czeka na to samo ładowanie) — to nie jest przeładowanie.
+- `load_duration`: model w pamięci 2–25 ms, zimny start 1–30 s (gemma3:4b ~1,6 s, TTFT 1,7 s → ~40 ms w pamięci).
+  Dwa równoległe żądania przy zimnym starcie pokazują OBA ~to samo `load_duration` (drugie czeka na to samo
+  ładowanie) — to nie jest przeładowanie.
 - Zmiana `num_ctx` dla załadowanego modelu = ponowne ładowanie (~3 s, przy pełnym VRAM nawet ~12 s).
 - `total − load − prompt − eval` = czas w kolejce (przy `OLLAMA_NUM_PARALLEL=1` drugie żądanie do tego samego
-  modelu czeka). Bez przerwania długiego generowania kolejne żądanie czekało 6,2 s, po przerwaniu 13 ms —
-  abort `fetch` przez proxy faktycznie zatrzymuje generowanie na serwerze.
+  modelu czeka — dwa naraz trwały tyle co po kolei, 2,1 s). Bez przerwania długiego generowania kolejne żądanie
+  czekało 6,2 s, po przerwaniu 13 ms — abort `fetch` przez proxy faktycznie zatrzymuje generowanie na serwerze.
 - `temperature: 0` → `seed` bez znaczenia (identyczny tekst). `temperature: 1` + ten sam `seed` → identyczny tekst.
+  **Ale** pierwsze żądanie po załadowaniu (`prompt_eval_cached_count` 0) przy `temperature: 0` dało inny tekst niż
+  kolejne, które brały początek promptu z cache (gemma3, qwen3; llama3.2 — ten sam). Stąd rozgrzewka
+  przed porównaniem seedów.
 - Pierwsze generowanie po załadowaniu bywa wielokrotnie wolniejsze (qwen3: 2,6 tok/s zamiast 87).
 - gemma3:4b sama w VRAM: ~140 tok/s generowania. Przy trzech modelach naraz (~11,7 GB) prompt szedł ~5 tok/s.
 
-## Decyzje projektowe (z zaakceptowanego planu)
+## Uproszczenie (grudzień 2026, decyzja użytkownika)
 
-- Sędzia i moje oceny pracują na **przebiegach** (`Run`). Rundę areny zapisuje się jako przebieg z jednym promptem.
-- Eksperymenty laboratorium to zwykłe oceny sędziego z `purpose: 'lab'` + czysta funkcja analizy.
-- Tryb pairwise używa tej samej struktury werdyktu co listwise (`configIds` = porównywane konfiguracje).
-- Kolejność A/B/C losuje RNG z ziarnem zapisanym przy ocenie (odtwarzalność). Etykiety → modele dopiero po ocenie.
-- Schemat JSON sędziego: uzasadnienie **przed** ocenami. Ponowienie po błędnym JSON-ie dokleja do rozmowy opis błędu
-  (przy `temperature: 0` identyczne ponowienie dałoby ten sam wynik).
-- „Mały sędzia” = poniżej 10B parametrów. Ta sama rodzina = `details.family`.
-- Moje oceny: 1–10 na odpowiedź, ranking z ocen. Spearman liczony na wszystkich odpowiedziach razem.
-- Stabilność sędziego: domyślnie `temperature: 0.7` + przebieg kontrolny na 0.
-- Stan areny i wykonawca zestawów to serwisy `providedIn: 'root'` (generowanie przeżywa zmianę widoku).
-  Bieżące kolumny w `localStorage`; przebiegi, zestawy, oceny, eksperymenty w IndexedDB (`idb`).
-- Import JSON zastępuje rekordy o tym samym `id` i raportuje „dodano / zastąpiono”. Jeden format pliku dla zestawów
-  i przebiegów; brakujące opcjonalne pola promptu = '' (zestaw da się napisać ręcznie).
+„Aplikacja jest dość skomplikowana, każda zakładka powinna być niezależna, nie zapisuj wyników, zrób tylko
+podstawowe eksperymenty.” Usunięte: Zestawy, Historia, Moje oceny, Laboratorium, Podsumowanie, IndexedDB (`idb`),
+eksport/import. Stan sprzed zmiany: tag `pelna-wersja`.
+- 4 zakładki: **Modele**, **Arena**, **Sędzia**, **Eksperymenty**. Każda działa sama — nie potrzebuje danych z innej.
+- Wyniki tylko w pamięci serwisów (`providedIn: 'root'`, przeżywają zmianę zakładki, znikają po odświeżeniu).
+  `localStorage` trzyma tylko ustawienia: kolumny areny (`werdykt.arena.columns`), ustawienia sędziego
+  (`werdykt.judge.setup`), model i prompt kart eksperymentów (`werdykt.experiments.settings`).
+- Arena, Sędzia i Eksperymenty wzajemnie się blokują (strony sprawdzają `running()` pozostałych serwisów —
+  pomiary jednej pracy zaburzałyby drugą). Nagłówek pokazuje, co trwa, z linkiem do zakładki.
 
-Etap 3:
-- Przebieg **nie zapisuje linii NDJSON z tokenami** — tylko ich liczbę (`lineCount`) i ostatnią linię (`final`).
-  Czasy klienta zapisane jako odstępy w ms (`ttftMs`, `firstContentMs`, `wallMs`). Zmierzone: 16 odpowiedzi = 24 KB
-  zamiast ~300 KB (z thinkingiem byłoby kilka MB na przebieg).
-- System prompt promptu z zestawu jest **doklejany** po system prompcie kolumny (`\n\n`), nie zastępuje go.
-- Zestaw po kolei = konfiguracja przechodzi przez wszystkie prompty, potem następna (model ładuje się raz).
-  Równolegle = wszystkie konfiguracje naraz, każda po swoich promptach.
-- Konfiguracje zestawu to kolumny areny (zaznaczane w panelu); edycja konfiguracji tylko w Arenie.
-- Przebieg zapisuje się na starcie i po każdej odpowiedzi; brakująca para prompt × konfiguracja = przerwany.
-  Widoki trwającego przebiegu biorą go z `SuiteRunner.run()`, nie z bazy (tam jest starsza migawka).
-- Arena i zestaw nie mogą działać jednocześnie (blokują to strony, serwisy nie wstrzykują się nawzajem).
+## Decyzje projektowe
+
+Arena:
+- 2–4 kolumny = konfiguracje (model + parametry); tryb po kolei (model ładuje się raz na kolumnę) albo równolegle.
+- Puste pole opcji nie trafia do żądania — działa wartość z Modelfile. `think` wysyłany tylko, gdy ustawiony.
 - Średnia szybkość generowania = Σ tokenów / Σ czasu generowania (nie średnia z tok/s); średnie tylko z `done`.
-- Porównanie przebiegów: prompty po treści (+ system), konfiguracje po `sameSettings`; „identyczne” tylko dla par `done`.
-- `linkedSignal`: kopia robocza zestawu, wybór kolumn w panelu, wybrany prompt (wariant z `previous` — zachowuje
-  wybór, gdy dochodzą nowe odpowiedzi).
 
-Etap 4:
-- Sędzia ocenia tylko odpowiedzi `done`; prompt z mniej niż 2 takimi jest pomijany. Thinking ocenianych modeli
-  nie trafia do sędziego. System prompt kolumny też nie (to badana konfiguracja), system prompt promptu — tak.
-- Klucze JSON sędziego po polsku w ASCII (`odpowiedzi`, `komentarz`, `oceny`, `porownanie`, `zwyciezca`, `remis`);
-  klucz kryterium = `criterionKey(name)`. Średnią ważoną liczy kod; zwycięzca ≠ najwyższa średnia = „niespójny”.
-- `orderSeed` (kolejność odpowiedzi) jest niezależny od `options.seed` (próbkowanie sędziego). Ziarno kolejności
-  widać w podglądzie promptu i zostaje między ocenami, dopóki go nie wylosujesz — dwaj sędziowie dostają tę samą kolejność.
-- Werdykt zapisuje żądanie pierwszej próby i wszystkie próby (treść, thinking, final, błąd); ponowienie = żądanie
-  + `retryMessages`. Błąd HTTP i Stop nie są ponawiane. `MAX_ATTEMPTS = 3`.
-- Arena, zestaw i sędzia wzajemnie się blokują (strony sprawdzają `running()` pozostałych serwisów).
-- Pliki `*.testing.ts` = dane testowe współdzielone przez specy (wyłączone z `tsconfig.app.json`).
+Sędzia:
+- Przepływ: pytanie (+ opcjonalna odpowiedź wzorcowa, widzi ją tylko sędzia) → model 1 i model 2 odpowiadają
+  po kolei w kolejności etykiet → mój typ na ślepo (opcjonalny) → werdykt. Modele odsłaniają się po werdykcie.
+- Kolejność A/B losuje `labelOrder(random)` przy generowaniu; „Oceń ponownie” używa tych samych etykiet.
+- Sędzia ocenia tylko, gdy obie odpowiedzi są `done`. Thinking ocenianych modeli nie trafia do sędziego.
+- Schemat JSON sędziego: uzasadnienie **przed** ocenami. Klucze po polsku w ASCII (`odpowiedzi`, `komentarz`,
+  `oceny`, `porownanie`, `zwyciezca`, `remis`); klucz kryterium = `criterionKey(name)`. Średnią ważoną liczy kod;
+  zwycięzca ≠ najwyższa średnia = „niespójny”.
+- Ponowienie po błędnym JSON-ie dokleja do rozmowy odpowiedź i opis błędu (przy `temperature: 0` identyczne
+  ponowienie dałoby ten sam wynik). Błąd HTTP i Stop nie są ponawiane. `MAX_ATTEMPTS = 3`.
+- „Mały sędzia” = poniżej 10B parametrów. Ta sama rodzina = `details.family`.
 
-Etap 5:
-- Moja kolejność na ślepo ma osobne, niezapisywane ziarno (losowane przy wejściu na stronę); zapisana ocena
-  pamięta etykiety, które widziałem. Na ślepo widać tylko treść — bez modelu, statystyk i thinkingu.
-- Oceny sędziego przy odpowiedzi pokazują się dopiero po zapisaniu mojej oceny.
-- Ocena sędziego odpowiedzi = średnia ważona; przy parach średnia ze wszystkich par z tą odpowiedzią.
-- Zgodność co do zwycięzcy liczona na werdyktach (przy parach — na parach); remis musi się zgadzać dokładnie.
+Eksperymenty:
+- Eksperyment = `ExperimentDefinition`: `plan(input)` zwraca kroki (żądania) z numerem partii — ta sama partia idzie
+  równolegle, kolejne po kolei; `report(outcomes)` liczy tabelę i wnioski. Wnioski pisze kod z liczb tego
+  uruchomienia (np. „identyczne / różne”), a obok stoi, czego się spodziewać.
+- Pięć eksperymentów: temperatura i seed, thinking a `num_predict`, ciche obcinanie promptu, zimny start,
+  po kolei vs równolegle. Kroki z `warmup: true` ładują model i nie trafiają do tabeli.
+- Zimny start wyładowuje model tylko, gdy jest w `/api/ps`, i czeka (do 40 × 500 ms), aż z niego zniknie.
+- W eksperymentach nie o thinkingu wysyłamy `think: false` — tylko gdy model na to pozwala.
 
-Etap 6:
-- Eksperyment = `LabExperiment` (rodzaj + id ocen) + zwykłe oceny sędziego z `purpose: 'lab'` i `variant`.
-  Wyniku nie zapisujemy — liczy go czysta funkcja z `bias-analysis.ts` na zapisanych ocenach.
-- Pozycja: dwie oceny z tym samym `orderSeed`, druga z `reversed` (dokładne odwrócenie, nie nowe losowanie).
-  Werdykty łączone po `promptId` + posortowanych `configIds`.
-- Długość: bez nowych wywołań. Spearman długości treści (znaki) z oceną sędziego i z moją oceną + udział wygranych
-  najdłuższej odpowiedzi wobec oczekiwanego.
-- Stabilność: N ocen przy temperature T z `seed` 1..N + dwie kontrolne przy 0 (seed 1 i 2), kolejność ta sama.
-  Miary: SD oceny odpowiedzi (n−1), ten sam zwycięzca we wszystkich powtórzeniach, identyczny tekst kontroli.
-- Rodzina: każdy sędzia ocenia ten sam przebieg w tej samej kolejności. Preferencja = średnie odchylenie od średniej
-  sędziów dla własnej rodziny − dla pozostałych (odejmuje ogólną surowość sędziego). Sędzia z thinkingiem dostaje
-  `think: false`, reszta ustawień jak w widoku Sędzia.
-- Wykres słupkowy zaczyna się od 0 — wartości ujemne (odchylenia) tylko w tabeli. Kategorie, które nie są
-  konfiguracjami (pozycje A/B), mają `series: -1` = neutralny szary.
-- Przerwany eksperyment (np. po przeładowaniu strony) widać jako „kompletne oceny x z y”; liczy się z tego, co zapisano.
-- Podsumowanie: jeden wykres na miarę (różne jednostki nie dzielą osi); ocena sędziego tylko z ocen `purpose: 'main'`.
-
-Etap 7:
-- Eksport przebiegu zabiera jego oceny sędziego, moje oceny i eksperymenty (`EXPORT_VERSION` 2; plik v1 wczytuje się
-  dalej). Ocena, moja ocena i eksperyment muszą wskazywać przebieg z tego samego pliku, eksperyment — oceny z pliku.
-  Import w jednej transakcji: wszystko albo nic.
-- Ramki „Co tu widać?” mają najwyżej 5 zdań; szczegóły trafiają do opisów przy kontrolkach.
+Wspólne: `GenerationResult` (migawka do widoku) ma liczbę linii NDJSON i ostatnią linię z metrykami; czasy klienta
+jako odstępy w ms (`ttftMs`, `firstContentMs`, `wallMs`).
 
 ## Zależności
 
-Runtime: tylko `idb` 8. Dev: to, co dał `ng new`, plus `fake-indexeddb` 6 (testy IndexedDB) i
-`@playwright/test` (e2e, etap 7). Każda inna paczka wymaga uzasadnienia i zgody użytkownika.
+Runtime: tylko Angular (bez dodatkowych paczek). Dev: to, co dał `ng new`, plus `@playwright/test` (e2e).
+Każda inna paczka wymaga uzasadnienia i zgody użytkownika.
 
 ## Testy
 
 - Vitest, plik `*.spec.ts` obok testowanego pliku; nazwy `describe`/`it` po angielsku.
 - Testuj czyste funkcje i serwisy; `fetch` mockuj przez `vi.stubGlobal('fetch', …)`, `OllamaClient` w serwisach
-  podmieniaj przez `{ provide: OllamaClient, useValue: fake }` (zob. `arena-store.spec.ts`).
+  podmieniaj przez `{ provide: OllamaClient, useValue: fake }` (zob. `arena-store.spec.ts`, `experiment-runner.spec.ts`).
 - `src/test-setup.ts` przywraca `localStorage` z jsdom — Node 26 przesłania go własnym (undefined bez flagi).
 - Efekty (`effect`) w testach uruchamia `TestBed.tick()`.
-- IndexedDB w testach: `import 'fake-indexeddb/auto'` i w `beforeEach` `globalThis.indexedDB = new IDBFactory()`
-  (świeża baza na test, zob. `db.spec.ts`). Serwisy używające bazy dostają fake `{ provide: Database, useValue }`.
+- Pliki `*.testing.ts` = dane testowe współdzielone przez specy (wyłączone z `tsconfig.app.json`).
 - Angular usuwa węzły tekstowe złożone z samych białych znaków między elementami: `<b>x:</b> <span>` traci spację.
 - E2E: Playwright w `e2e/`, Ollama zamockowana przez `page.route` (`e2e/ollama-mock.ts`). Atrapa sędziego czyta
   etykiety i kryteria ze schematu `format` i ocenia po treści odpowiedzi — test sprawdza, że A/B wracają do modeli.
-  Każdy test ma świeży kontekst przeglądarki (pusta IndexedDB i localStorage); stan startowy przez `addInitScript`.
+  Atrapa odpowiada jak Ollama: przy `temperature 0` tekst nie zależy od `seed`, przy > 0 — zależy.
+  Każdy test ma świeży kontekst przeglądarki (pusty localStorage); stan startowy przez `addInitScript`.
   Pliki e2e transpiluje Playwright — `ng build` ich nie typuje. Selektory po rolach i tekstach widocznych dla użytkownika.
 
 ## Warstwa edukacyjna
 
-- Każdy widok ma `<app-explain-box>` („Co tu widać?”) z 3–5 zdaniami o pojęciu, którego dotyczy.
-- Surowa komunikacja (JSON żądania, linie NDJSON) ma być widoczna tam, gdzie się odbywa.
+- Każdy widok ma `<app-explain-box>` („Co tu widać?”) z najwyżej 5 zdaniami o pojęciu, którego dotyczy;
+  szczegóły trafiają do opisów przy kontrolkach i kartach.
+- Surowa komunikacja (JSON żądania, linie NDJSON, ostatnie linie z metrykami) ma być widoczna tam, gdzie się odbywa.
 
 ## Etapy
 
@@ -231,3 +196,5 @@ Każdy etap: `ng build` bez błędów → zielone `ng test` → prettier → com
 5. ✅ Moje oceny na ślepo i metryki zgodności.
 6. ✅ Laboratorium biasów i podsumowanie.
 7. ✅ E2E, przegląd ramek „Co tu widać?”, README z eksperymentami, porządki.
+8. ✅ Uproszczenie: 4 niezależne zakładki, wyniki tylko w pamięci, 5 podstawowych eksperymentów (etapy 3, 5, 6
+   i część 4 usunięte — są pod tagiem `pelna-wersja`).

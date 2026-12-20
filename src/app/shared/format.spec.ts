@@ -1,8 +1,7 @@
 import {
   excerpt,
-  formatCount,
   formatBytes,
-  formatDateTime,
+  formatCount,
   formatExpiry,
   formatInteger,
   formatMs,
@@ -38,26 +37,21 @@ describe('format', () => {
     expect(formatExpiry('2318-01-01T00:00:00Z', now)).toBe('bez limitu');
   });
 
-  it('formats a date in the local time zone', () => {
-    const local = new Date(2026, 11, 20, 17, 5).toISOString();
-    expect(formatDateTime(local)).toBe('20 gru 2026, 17:05');
-    expect(formatDateTime('nie data')).toBe('—');
+  it('picks the Polish plural form', () => {
+    const forms = { one: 'token', few: 'tokeny', many: 'tokenów' };
+    expect([1, 2, 5, 12, 22, 504, 514].map((n) => formatCount(n, forms))).toEqual([
+      '1 token',
+      '2 tokeny',
+      '5 tokenów',
+      '12 tokenów',
+      '22 tokeny',
+      '504 tokeny',
+      '514 tokenów',
+    ]);
   });
 
   it('shortens text to one line', () => {
     expect(excerpt('Ala\n  ma   kota', 20)).toBe('Ala ma kota');
     expect(excerpt('abcdefghij', 5)).toBe('abcd…');
-  });
-
-  it('picks the Polish plural form', () => {
-    const forms = { one: 'wywołanie', few: 'wywołania', many: 'wywołań' };
-    expect([1, 2, 5, 12, 22, 25].map((n) => formatCount(n, forms))).toEqual([
-      '1 wywołanie',
-      '2 wywołania',
-      '5 wywołań',
-      '12 wywołań',
-      '22 wywołania',
-      '25 wywołań',
-    ]);
   });
 });

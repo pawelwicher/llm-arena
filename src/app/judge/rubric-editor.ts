@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { Criterion } from '../core/domain';
 import { formatPercent } from '../shared/format';
-import { criterionKey, DEFAULT_CRITERIA, rubricProblems } from './rubric';
+import { Criterion, criterionKey, DEFAULT_CRITERIA, rubricProblems } from './rubric';
 
 /** Edycja kryteriów: nazwa (z niej powstaje klucz JSON), waga i opis, który czyta sędzia. */
 @Component({

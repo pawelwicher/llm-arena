@@ -1,22 +1,13 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  resource,
-  signal,
-} from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { RunMode } from '../core/domain';
+import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
+import { ExperimentRunner } from '../experiments/experiment-runner';
 import { computeStats, GenerationStats, resultStats, toResult } from '../core/generation';
 import { gpuShare, isChatModel } from '../core/model-facts';
-import { errorMessage, OllamaClient } from '../core/ollama-client';
+import { OllamaClient } from '../core/ollama-client';
 import { BarChart, BarDatum, Better } from '../shared/bar-chart';
 import { ExplainBox } from '../shared/explain-box';
 import { formatBytes, formatInteger, formatMs, formatPercent, formatTps } from '../shared/format';
-import { JudgeRunner } from '../judge/judge-runner';
-import { SuiteRunner } from '../suites/suite-runner';
-import { ArenaStore } from './arena-store';
+import { JudgeStore } from '../judge/judge-store';
+import { ArenaStore, RunMode } from './arena-store';
 import { ColumnEditor } from './column-editor';
 import { ColumnOutput, GenerationView } from './column-output';
 import { classifyLoads, LoadKind } from './load-analysis';
@@ -49,7 +40,7 @@ const CHARTS: ChartSpec[] = [
 
 @Component({
   selector: 'app-arena-page',
-  imports: [ExplainBox, ColumnEditor, ColumnOutput, BarChart, RouterLink],
+  imports: [ExplainBox, ColumnEditor, ColumnOutput, BarChart],
   templateUrl: './arena-page.html',
   styleUrl: './arena-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,8 +48,8 @@ const CHARTS: ChartSpec[] = [
 export class ArenaPage {
   private readonly ollama = inject(OllamaClient);
   protected readonly store = inject(ArenaStore);
-  private readonly suiteRunner = inject(SuiteRunner);
-  private readonly judge = inject(JudgeRunner);
+  private readonly judge = inject(JudgeStore);
+  private readonly experiments = inject(ExperimentRunner);
 
   private readonly installed = resource({
     loader: ({ abortSignal }) => this.ollama.listModels(abortSignal),
@@ -73,8 +64,8 @@ export class ArenaPage {
   /** Dlaczego nie można teraz uruchomić — albo undefined, gdy można. */
   protected readonly runBlocker = computed(() => {
     if (this.store.running()) return 'Trwa runda.';
-    if (this.suiteRunner.running()) return 'Trwa przebieg zestawu — zaczekaj albo go zatrzymaj.';
-    if (this.judge.running()) return 'Trwa ocena sędziego — pomiary byłyby zaburzone.';
+    if (this.judge.running()) return 'Sędzia pracuje — pomiary byłyby zaburzone.';
+    if (this.experiments.running()) return 'Trwa eksperyment — pomiary byłyby zaburzone.';
     if (!this.store.prompt().trim()) return 'Wpisz prompt.';
     const missing = this.store.columns().findIndex((c) => !c.model);
     return missing >= 0 ? `Wybierz model w kolumnie ${missing + 1}.` : undefined;
@@ -103,17 +94,12 @@ export class ArenaPage {
           config: run.config,
           request: run.request,
           result: run.state ? toResult(run.state) : undefined,
-          rawLines: run.state?.rawLines,
+          rawLines: run.state?.rawLines ?? [],
         };
         return [run.config.id, { view, loadKind: kinds.get(run.config.id) }];
       }),
     );
   });
-
-  protected readonly canSave = computed(
-    () => !!this.store.round() && !this.store.running() && !this.store.savedRunId(),
-  );
-  protected readonly saveError = signal<string | undefined>(undefined);
 
   protected readonly reloads = computed(() => {
     const round = this.store.round();
@@ -162,14 +148,5 @@ export class ArenaPage {
 
   protected run(): void {
     if (!this.runBlocker()) void this.store.run();
-  }
-
-  protected async save(): Promise<void> {
-    this.saveError.set(undefined);
-    try {
-      await this.store.saveRound();
-    } catch (error) {
-      this.saveError.set(`Nie udało się zapisać: ${errorMessage(error)}`);
-    }
   }
 }

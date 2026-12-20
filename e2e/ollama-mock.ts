@@ -21,6 +21,18 @@ export function answerOf(model: string): string {
   return `Odpowiedź modelu ${model}: 2 + 2 = 4.`;
 }
 
+/**
+ * Jak prawdziwa Ollama: przy temperature 0 tekst nie zależy od seed, przy temperature > 0
+ * ten sam seed daje ten sam tekst, a inny seed — inny.
+ */
+function sampledAnswer(body: ChatBody): string {
+  const temperature = body.options?.['temperature'] ?? 0;
+  const seed = body.options?.['seed'];
+  return temperature > 0 && seed !== undefined
+    ? `${answerOf(body.model)} Losowanie z ziarnem ${seed}.`
+    : answerOf(body.model);
+}
+
 /** Atrapa sędziego daje gemmie 9, pozostałym 5 — niezależnie od kolejności A/B. */
 export const JUDGE_SCORES = { gemma: 9, other: 5 };
 
@@ -68,7 +80,7 @@ export async function mockOllama(page: Page, options: MockOptions = {}): Promise
       const broken = options.brokenFirstVerdict && verdicts === 1;
       lines = stream(body.model, broken ? '{"odpowiedzi": {"A": {"komentarz": "' : verdict(body));
     } else {
-      lines = stream(body.model, answerOf(body.model), body.think === true);
+      lines = stream(body.model, sampledAnswer(body), body.think === true);
     }
     return route.fulfill({
       contentType: 'application/x-ndjson',

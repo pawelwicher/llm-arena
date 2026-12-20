@@ -1,9 +1,14 @@
 import { isRecord } from '../core/guards';
-import { labelMap, planJudging } from './anonymize';
-import { CRITERIA, judgeRun, verdictJson } from './judge-fixtures.testing';
+import { CRITERIA, verdictJson } from './judge-fixtures.testing';
 import { buildJudgeRequest, judgeSchema, judgeUserPrompt, retryMessages } from './judge-prompt';
 import { parseVerdict, toVerdictResult } from './judge-validation';
-import { criterionKey, DEFAULT_CRITERIA, rubricProblems, weightedScore } from './rubric';
+import {
+  criterionKey,
+  DEFAULT_CRITERIA,
+  rubricProblems,
+  weightedScore,
+  winnerByScores,
+} from './rubric';
 
 describe('rubric', () => {
   it('turns criterion names into ASCII keys', () => {
@@ -26,6 +31,16 @@ describe('rubric', () => {
     expect(rubricProblems([{ ...base, weight: 0 }])).toHaveLength(1);
   });
 
+  it('finds the winner by weighted score, or a tie', () => {
+    const scores = (a: number, b: number) => ({
+      '1': { poprawnosc: a, zwiezlosc: 5 },
+      '2': { poprawnosc: b, zwiezlosc: 5 },
+    });
+    expect(winnerByScores(scores(8, 6), CRITERIA)).toBe('1');
+    expect(winnerByScores(scores(6, 8), CRITERIA)).toBe('2');
+    expect(winnerByScores(scores(7, 7), CRITERIA)).toBe('tie');
+  });
+
   it('computes the weighted score', () => {
     // (3·8 + 1·4) / 4 = 7
     expect(weightedScore({ poprawnosc: 8, zwiezlosc: 4 }, CRITERIA)).toBe(7);
@@ -33,40 +48,8 @@ describe('rubric', () => {
   });
 });
 
-describe('planJudging', () => {
-  it('compares only finished answers and skips prompts with fewer than two', () => {
-    const plan = planJudging(judgeRun(), 'listwise', 1);
-    expect(plan.units.map((u) => [u.promptId, [...u.configIds].sort()])).toEqual([
-      ['p1', ['x', 'y', 'z']],
-      ['p2', ['x', 'y']],
-    ]);
-    expect(plan.skippedPromptIds).toEqual(['p3']);
-  });
-
-  it('makes every pair in pairwise mode', () => {
-    const plan = planJudging(judgeRun(), 'pairwise', 1);
-    expect(plan.units.filter((u) => u.promptId === 'p1')).toHaveLength(3);
-    expect(plan.units.filter((u) => u.promptId === 'p2')).toHaveLength(1);
-    expect(plan.units.every((u) => u.configIds.length === 2)).toBe(true);
-  });
-
-  it('repeats the order for the same seed and reverses it on request', () => {
-    const run = judgeRun();
-    const first = planJudging(run, 'listwise', 7);
-    expect(planJudging(run, 'listwise', 7)).toEqual(first);
-    const reversed = planJudging(run, 'listwise', 7, true);
-    expect(reversed.units.map((u) => u.configIds)).toEqual(
-      first.units.map((u) => [...u.configIds].reverse()),
-    );
-  });
-
-  it('labels configurations in the order shown to the judge', () => {
-    expect(labelMap(['z', 'x'])).toEqual({ A: 'z', B: 'x' });
-  });
-});
-
 describe('judge prompt', () => {
-  const run = judgeRun();
+  const question = { question: 'Ile to 2+2?', reference: '4' };
 
   it('puts the justification before the scores and the comparison before the winner', () => {
     const schema = judgeSchema(['A', 'B'], CRITERIA);
@@ -85,17 +68,20 @@ describe('judge prompt', () => {
   });
 
   it('shows the reference answer and marks where each answer starts and ends', () => {
-    const text = judgeUserPrompt(run.prompts[0], ['A', 'B'], ['4', '']);
+    const text = judgeUserPrompt(question, ['A', 'B'], ['4', '']);
+    expect(text).toContain('[Pytanie]\nIle to 2+2?');
     expect(text).toContain('[Odpowiedź wzorcowa]\n4');
     expect(text).toContain('[Początek odpowiedzi A]\n4\n[Koniec odpowiedzi A]');
     expect(text).toContain('[Początek odpowiedzi B]\n(pusta odpowiedź)');
-    expect(text).not.toContain('[Na co zwrócić uwagę');
+    expect(judgeUserPrompt({ ...question, reference: ' ' }, ['A'], ['4'])).not.toContain(
+      'wzorcowa',
+    );
   });
 
   it('builds a request with the schema and the judge options', () => {
     const request = buildJudgeRequest(
       { model: 'judge', think: false, options: { temperature: 0, seed: 42, num_predict: 1024 } },
-      run.prompts[0],
+      question,
       ['A', 'B'],
       ['4', '5'],
       CRITERIA,
@@ -117,7 +103,7 @@ describe('judge prompt', () => {
 describe('parseVerdict', () => {
   const labels = ['A', 'B'];
 
-  it('accepts a valid verdict and maps labels back to configurations', () => {
+  it('accepts a valid verdict and maps labels back to answers', () => {
     const parsed = parseVerdict(verdictJson(labels, 'B', [4, 9]), labels, CRITERIA);
     if (!parsed.ok) throw new Error(parsed.errors.join());
     const result = toVerdictResult(parsed.verdict, { A: 'z', B: 'x' });

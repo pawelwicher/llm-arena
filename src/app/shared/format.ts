@@ -1,3 +1,5 @@
+import { GenerationStatus } from '../core/generation';
+
 // Formatowanie liczb po polsku (przecinek dziesiętny, spacja jako separator tysięcy).
 
 function number(value: number, fractionDigits: number): string {
@@ -29,7 +31,7 @@ export function formatInteger(value: number): string {
 
 const pluralRules = new Intl.PluralRules('pl-PL');
 
-/** Liczba z rzeczownikiem w dobrej formie: 1 wywołanie, 2 wywołania, 5 wywołań, 22 wywołania. */
+/** Liczba z rzeczownikiem w dobrej formie: 1 token, 4 tokeny, 5 tokenów, 504 tokeny. */
 export function formatCount(
   count: number,
   forms: { one: string; few: string; many: string },
@@ -66,15 +68,18 @@ export function formatExpiry(iso: string, now: number): string {
     : rtf.format(Math.round(diffMs / 1000), 'second');
 }
 
-/** Np. "20 gru 2026, 17:05". */
-export function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
-}
-
 /** Jedna linia, najwyżej maxLength znaków. */
 export function excerpt(text: string, maxLength: number): string {
   const line = text.replace(/\s+/g, ' ').trim();
   return line.length > maxLength ? `${line.slice(0, maxLength - 1)}…` : line;
 }
+
+/** Status generowania po polsku; 'waiting' = żądanie czeka na swoją kolej. */
+export const STATUS_LABELS: Record<GenerationStatus | 'waiting', string> = {
+  waiting: 'w kolejce',
+  streaming: 'generuje…',
+  done: 'gotowe',
+  stopped: 'zatrzymano',
+  error: 'błąd',
+  incomplete: 'urwany strumień',
+};

@@ -1,29 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { ColumnConfig, describeConfig } from '../core/column-config';
-import { GenerationResult, GenerationStatus, resultStats } from '../core/generation';
+import { GenerationResult, resultStats } from '../core/generation';
 import { ChatRequest } from '../core/ollama-api';
 import { streamingBody } from '../core/ollama-client';
-import { formatInteger, formatMs, formatTps } from '../shared/format';
+import { formatInteger, formatMs, formatTps, STATUS_LABELS } from '../shared/format';
 import { LoadKind } from './load-analysis';
 
-/** Co pokazuje kolumna: na żywo w arenie albo z zapisanego przebiegu. */
+/** Co pokazuje kolumna areny: żądanie, bieżący wynik i surowe linie strumienia. */
 export interface GenerationView {
   config: ColumnConfig;
   request: ChatRequest;
   /** Brak = czeka na swoją kolej. */
   result?: GenerationResult;
-  /** Wszystkie linie NDJSON — tylko na żywo. Zapisany przebieg ma tylko ostatnią (result.final). */
-  rawLines?: string[];
+  /** Wszystkie linie NDJSON, które dotąd przyszły. */
+  rawLines: string[];
 }
-
-export const STATUS_LABELS: Record<GenerationStatus | 'waiting', string> = {
-  waiting: 'w kolejce',
-  streaming: 'generuje…',
-  done: 'gotowe',
-  stopped: 'zatrzymano',
-  error: 'błąd',
-  incomplete: 'urwany strumień',
-};
 
 const LOAD_LABELS: Record<LoadKind, string> = {
   warm: 'model był w pamięci',
@@ -89,13 +80,9 @@ interface StatRow {
         <summary>Surowa komunikacja ({{ result()?.lineCount ?? 0 }} linii NDJSON)</summary>
         <h3>Żądanie <code>POST /api/chat</code></h3>
         <pre>{{ requestJson() }}</pre>
-        @if (view.rawLines) {
+        @if (rawText()) {
           <h3>Odpowiedź — każda linia to osobny JSON</h3>
           <pre class="lines">{{ rawText() }}</pre>
-        } @else if (rawText()) {
-          <h3>Ostatnia linia odpowiedzi — z metrykami serwera</h3>
-          <pre class="lines">{{ rawText() }}</pre>
-          <p class="muted">Linie z pojedynczymi tokenami nie są zapisywane w przebiegu.</p>
         }
       </details>
     } @else {
@@ -197,11 +184,7 @@ export class ColumnOutput {
     return view ? JSON.stringify(streamingBody(view.request), null, 2) : '';
   });
 
-  protected readonly rawText = computed(() => {
-    const view = this.view();
-    if (view?.rawLines) return view.rawLines.join('\n');
-    return view?.result?.final ? JSON.stringify(view.result.final) : '';
-  });
+  protected readonly rawText = computed(() => this.view()?.rawLines.join('\n') ?? '');
 
   protected readonly statRows = computed((): StatRow[] => {
     const result = this.result();

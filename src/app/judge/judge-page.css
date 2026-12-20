@@ -3,13 +3,9 @@
   max-width: 78rem;
 }
 
-.plan {
-  margin: 0.5rem 0 0;
-}
-
 .setup {
   display: grid;
-  grid-template-columns: minmax(18rem, 2fr) minmax(24rem, 3fr);
+  grid-template-columns: 1fr 1fr;
   gap: 0 1.25rem;
   align-items: start;
 }
@@ -21,7 +17,8 @@
 }
 
 fieldset > label,
-.options {
+.options,
+.pair {
   margin-top: 0.6rem;
 }
 
@@ -31,18 +28,10 @@ fieldset > label,
   gap: 0.4rem 0.5rem;
 }
 
-.modes {
-  margin-top: 0.75rem;
+.pair {
   display: grid;
-  gap: 0.35rem;
-}
-
-label.radio {
-  display: flex;
-  gap: 0.45rem;
-  align-items: baseline;
-  color: var(--text);
-  font-size: 0.9rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
 }
 
 .warning {
@@ -52,6 +41,73 @@ label.radio {
 .warning ul {
   margin: 0.35rem 0 0;
   padding-left: 1.2rem;
+}
+
+.run-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.9rem;
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 60rem) {
+  .answers {
+    grid-template-columns: 1fr;
+  }
+}
+
+article {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.9rem;
+}
+
+article header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.model {
+  margin-left: auto;
+  font-size: 0.9rem;
+}
+
+.content {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  margin-bottom: 0;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+label.radio {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: var(--text);
+}
+
+.agreement {
+  font-weight: 600;
+}
+
+h3 {
+  font-size: 0.9rem;
+  margin: 0.9rem 0 0.3rem;
 }
 
 pre.raw {
@@ -67,20 +123,4 @@ details summary {
   cursor: pointer;
   color: var(--accent);
   margin-top: 0.75rem;
-}
-
-.run-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 1.25rem;
-}
-
-.evaluation-pick {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.evaluation-pick select {
-  min-width: 22rem;
 }

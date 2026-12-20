@@ -23,19 +23,9 @@ export function createColumn(model = '', id: string = crypto.randomUUID()): Colu
   return { id, model, system: '', options: {} };
 }
 
-/**
- * Prompt z zestawu może mieć własny system prompt (np. „odpowiadaj tylko JSON-em”). Doklejamy go
- * po system prompcie kolumny, bo oba coś znaczą: kolumna to badana konfiguracja, a prompt — zadanie.
- */
-export function buildChatRequest(
-  config: ColumnConfig,
-  prompt: string,
-  promptSystem = '',
-): ChatRequest {
-  const system = [config.system, promptSystem]
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-    .join('\n\n');
+/** Puste pole opcji nie trafia do żądania — wtedy działa wartość z Modelfile modelu. */
+export function buildChatRequest(config: ColumnConfig, prompt: string): ChatRequest {
+  const system = config.system.trim();
   const messages: ChatMessage[] = [];
   if (system) messages.push({ role: 'system', content: system });
   messages.push({ role: 'user', content: prompt });
@@ -72,16 +62,6 @@ export function describeConfig(config: ColumnConfig): string {
   return parts.length > 0 ? parts.join(' · ') : 'ustawienia domyślne';
 }
 
-/** Te same ustawienia (wszystko poza id) — wtedy różnice w odpowiedziach wynikają z losowości. */
-export function sameSettings(a: ColumnConfig, b: ColumnConfig): boolean {
-  return (
-    a.model === b.model &&
-    a.system.trim() === b.system.trim() &&
-    a.think === b.think &&
-    OPTION_KEYS.every((key) => a.options[key] === b.options[key])
-  );
-}
-
 /** Odczyt kolumn zapisanych w localStorage; cokolwiek podejrzanego = undefined (wracamy do domyślnych). */
 export function parseStoredColumns(value: unknown): ColumnConfig[] | undefined {
   if (!Array.isArray(value) || value.length < 2 || value.length > 4) return undefined;
@@ -94,7 +74,7 @@ export function parseStoredColumns(value: unknown): ColumnConfig[] | undefined {
   return columns;
 }
 
-export function parseColumn(item: unknown): ColumnConfig | undefined {
+function parseColumn(item: unknown): ColumnConfig | undefined {
   if (!isRecord(item)) return undefined;
   const { id, model, system, think, options } = item;
   if (typeof id !== 'string' || typeof model !== 'string' || typeof system !== 'string') {

@@ -9,7 +9,7 @@ import { errorMessage, isAbortError } from './ollama-client';
  * - error: błąd HTTP, sieci albo linia {"error"} w strumieniu,
  * - incomplete: strumień się skończył bez done: true — odpowiedź może być ucięta.
  */
-export const GENERATION_STATUSES = ['streaming', 'done', 'stopped', 'error', 'incomplete'] as const;
+const GENERATION_STATUSES = ['streaming', 'done', 'stopped', 'error', 'incomplete'] as const;
 export type GenerationStatus = (typeof GENERATION_STATUSES)[number];
 
 export interface GenerationState {
@@ -110,9 +110,8 @@ export interface GenerationStats {
 }
 
 /**
- * Wynik generowania w postaci do zapisu. Linie NDJSON z pojedynczymi tokenami pomijamy
- * (zostaje ich liczba i ostatnia linia z metrykami) — z nimi jeden przebieg ważyłby megabajty.
- * Czasy klienta to odstępy w ms od wysłania żądania.
+ * Migawka generowania do pokazania w widoku: tekst, ostatnia linia z metrykami serwera
+ * i liczba linii. Czasy klienta to odstępy w ms od wysłania żądania.
  */
 export interface GenerationResult {
   status: GenerationStatus;

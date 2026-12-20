@@ -1,41 +1,17 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  linkedSignal,
-  resource,
-  signal,
-} from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
 import { ArenaStore } from '../arena/arena-store';
-import { Criterion, JudgeMode } from '../core/domain';
-import { randomSeed } from '../core/math';
+import { ExperimentRunner } from '../experiments/experiment-runner';
 import { isChatModel, thinkOptions } from '../core/model-facts';
 import { ThinkValue } from '../core/ollama-api';
-import { errorMessage, OllamaClient, streamingBody } from '../core/ollama-client';
+import { OllamaClient, streamingBody } from '../core/ollama-client';
 import { ExplainBox } from '../shared/explain-box';
-import { runSelection } from '../shared/run-selection';
-import { formatDateTime } from '../shared/format';
-import { SuiteRunner } from '../suites/suite-runner';
-import { Database } from '../core/db';
-import { LABELS, planJudging } from './anonymize';
-import { EvaluationView } from './evaluation-view';
-import { requestForUnit, requestLength } from './judge-prompt';
-import { JudgeRunner, withLive } from './judge-runner';
-import {
-  contextWarning,
-  createEvaluation,
-  judgeSettings,
-  judgeWarnings,
-  loadJudgeSetup,
-  ModelIdentity,
-  saveJudgeSetup,
-} from './judge-setup';
-import { rubricProblems } from './rubric';
+import { STATUS_LABELS } from '../shared/format';
+import { LABELS, requestLength, TIE } from './judge-prompt';
+import { contextWarning, judgeWarnings, ModelIdentity } from './judge-setup';
+import { judgeRequest, JudgeStore } from './judge-store';
+import { Criterion, rubricProblems } from './rubric';
 import { RubricEditor } from './rubric-editor';
+import { VerdictCard } from './verdict-card';
 
 type NumberSetting = 'temperature' | 'seed' | 'numPredict' | 'numCtx';
 
@@ -53,7 +29,7 @@ const NUMBER_FIELDS: NumberField[] = [
     label: 'temperature',
     step: 0.1,
     min: 0,
-    hint: 'Sędzia domyślnie ma 0: ta sama ocena przy każdym uruchomieniu. Stabilność przy wyższej temperaturze bada laboratorium.',
+    hint: 'Sędzia domyślnie ma 0: ta sama ocena przy każdym uruchomieniu.',
   },
   {
     key: 'seed',
@@ -73,38 +49,27 @@ const NUMBER_FIELDS: NumberField[] = [
     label: 'num_ctx',
     step: 1024,
     min: 2048,
-    hint: 'Kontekst sędziego: rubryka + pytanie + wszystkie odpowiedzi. Domyślne 4096 tokenów łatwo przekroczyć.',
+    hint: 'Kontekst sędziego: rubryka + pytanie + obie odpowiedzi. Domyślne 4096 tokenów łatwo przekroczyć.',
   },
 ];
 
 @Component({
   selector: 'app-judge-page',
-  imports: [ExplainBox, RouterLink, RubricEditor, EvaluationView],
+  imports: [ExplainBox, RubricEditor, VerdictCard],
   templateUrl: './judge-page.html',
   styleUrl: './judge-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class JudgePage {
-  /** Z adresu: /judge?run=<id>. */
-  readonly run = input<string>();
-
-  private readonly db = inject(Database);
   private readonly ollama = inject(OllamaClient);
-  protected readonly runner = inject(JudgeRunner);
-  private readonly suiteRunner = inject(SuiteRunner);
+  protected readonly store = inject(JudgeStore);
   private readonly arena = inject(ArenaStore);
+  private readonly experiments = inject(ExperimentRunner);
 
   protected readonly fields = NUMBER_FIELDS;
-  protected readonly setup = signal(loadJudgeSetup());
-
-  constructor() {
-    effect(() => saveJudgeSetup(this.setup()));
-  }
-
-  // --- przebieg ---
-
-  protected readonly runs = runSelection(() => this.run());
-  protected readonly selectedRun = this.runs.selected;
+  protected readonly picks = [...LABELS, TIE];
+  protected readonly slots = [0, 1] as const;
+  protected readonly setup = this.store.setup;
 
   // --- modele ---
 
@@ -117,9 +82,7 @@ export class JudgePage {
   );
 
   private identity(model: string): ModelIdentity {
-    const found = this.installed.hasValue()
-      ? this.installed.value().find((m) => m.name === model)
-      : undefined;
+    const found = this.chatModels().find((m) => m.name === model);
     return {
       model,
       family: found?.details.family ?? 'nieznana',
@@ -141,81 +104,15 @@ export class JudgePage {
     this.judgeDetails.hasValue() ? thinkOptions(this.judgeDetails.value()) : [],
   );
 
-  protected readonly evaluatedModels = computed(() =>
-    (this.selectedRun()?.configs ?? []).map((c) => this.identity(c.model)),
-  );
+  // --- podgląd i ostrzeżenia ---
 
-  protected readonly warnings = computed(() => {
-    const judge = this.judgeIdentity();
-    if (!judge || !this.selectedRun()) return [];
-    const setup = this.setup();
-    const context = contextWarning(this.longestPrompt(), setup.numPredict, setup.numCtx);
-    return [
-      ...judgeWarnings(judge, this.evaluatedModels(), {
-        supported: this.thinkChoices().length > 0,
-        think: setup.think,
-        numPredict: setup.numPredict,
-      }),
-      ...(context ? [context] : []),
-    ];
+  private readonly previewRequest = computed(() => {
+    const session = this.store.session();
+    return session && this.store.answersReady() ? judgeRequest(session, this.setup()) : undefined;
   });
-
-  // --- plan i podgląd ---
-
-  /** Ziarno kolejności następnej oceny — to samo ziarno = ta sama kolejność (np. dla innego sędziego). */
-  protected readonly orderSeed = signal(randomSeed());
-
-  protected readonly plan = computed(() => {
-    const run = this.selectedRun();
-    return run ? planJudging(run, this.setup().mode, this.orderSeed()) : undefined;
-  });
-
-  protected readonly planText = computed(() => {
-    const run = this.selectedRun();
-    const plan = this.plan();
-    if (!run || !plan) return '';
-    const skipped = plan.skippedPromptIds.map(
-      (id) => run.prompts.findIndex((p) => p.id === id) + 1,
-    );
-    return [
-      `Wywołań sędziego: ${plan.units.length}.`,
-      skipped.length > 0
-        ? `Pominięte prompty (mniej niż 2 odpowiedzi zakończone przez model): ${skipped.join(', ')}.`
-        : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
-  });
-
-  protected readonly previewIndex = linkedSignal({ source: this.plan, computation: () => 0 });
-
-  protected readonly previewOptions = computed(() => {
-    const run = this.selectedRun();
-    return (this.plan()?.units ?? []).map((unit, i) => {
-      const number = (run?.prompts.findIndex((p) => p.id === unit.promptId) ?? 0) + 1;
-      return {
-        index: i,
-        label: `Prompt ${number} · ${unit.configIds.map((_, k) => LABELS[k]).join(', ')}`,
-      };
-    });
-  });
-
-  /** Żądania wszystkich wywołań z planu — do podglądu i do sprawdzenia, czy zmieszczą się w num_ctx. */
-  private readonly requests = computed(() => {
-    const run = this.selectedRun();
-    if (!run) return [];
-    const settings = judgeSettings(this.setup(), this.identity(this.setup().model));
-    return (this.plan()?.units ?? []).map((unit) =>
-      requestForUnit(run, unit, settings, this.setup().criteria),
-    );
-  });
-
-  private readonly longestPrompt = computed(() =>
-    Math.max(0, ...this.requests().map(requestLength)),
-  );
 
   protected readonly preview = computed(() => {
-    const request = this.requests()[this.previewIndex()];
+    const request = this.previewRequest();
     if (!request) return undefined;
     return {
       system: request.messages[0].content,
@@ -224,68 +121,104 @@ export class JudgePage {
     };
   });
 
-  // --- oceny ---
-
-  private readonly stored = resource({
-    params: () => this.selectedRun()?.id,
-    loader: ({ params }) => this.db.listEvaluations(params),
+  protected readonly warnings = computed(() => {
+    const judge = this.judgeIdentity();
+    if (!judge) return [];
+    const setup = this.setup();
+    const request = this.previewRequest();
+    const context = request
+      ? contextWarning(requestLength(request), setup.numPredict, setup.numCtx)
+      : undefined;
+    return [
+      ...judgeWarnings(
+        judge,
+        setup.answerModels.filter(Boolean).map((m) => this.identity(m)),
+        {
+          supported: this.thinkChoices().length > 0,
+          think: setup.think,
+          numPredict: setup.numPredict,
+        },
+      ),
+      ...(context ? [context] : []),
+    ];
   });
 
-  /** Trwającą ocenę bierzemy z wykonawcy (na żywo), resztę z bazy. */
-  protected readonly evaluations = computed(() => {
-    const runId = this.selectedRun()?.id;
-    const stored = (this.stored.hasValue() ? this.stored.value() : []).filter(
-      (e) => e.purpose === 'main',
-    );
-    const live = this.runner.evaluation();
-    return withLive(stored, [live?.runId === runId && live.purpose === 'main' ? live : undefined]);
-  });
+  // --- odpowiedzi i werdykt ---
 
-  protected readonly evaluationOptions = computed(() =>
-    this.evaluations().map((e) => ({
-      id: e.id,
-      label: `${formatDateTime(e.createdAt)} · ${e.judge.model} · ${e.mode === 'listwise' ? 'naraz' : 'parami'} · ${e.verdicts.filter((v) => v.status === 'ok').length}/${e.planned}`,
-    })),
-  );
-
-  protected readonly evaluationId = linkedSignal({
-    source: this.evaluations,
-    computation: (list, previous?: { value: string | undefined }) =>
-      list.some((e) => e.id === previous?.value) ? previous?.value : list[0]?.id,
-  });
-
-  protected readonly evaluation = computed(() =>
-    this.evaluations().find((e) => e.id === this.evaluationId()),
-  );
-
-  protected readonly live = computed(() => {
-    const live = this.runner.live();
-    return live?.evaluationId === this.evaluationId() ? live : undefined;
-  });
-
-  protected readonly evaluationRunning = computed(
-    () => this.runner.running() && this.runner.evaluation()?.id === this.evaluationId(),
-  );
-
-  protected readonly actionError = signal<string | undefined>(undefined);
-
-  protected readonly runBlocker = computed(() => {
-    if (this.runner.running()) return 'Trwa ocena sędziego.';
-    if (this.suiteRunner.running()) return 'Trwa przebieg zestawu — zaczekaj, aż się skończy.';
+  private readonly otherWork = computed(() => {
     if (this.arena.running()) return 'Trwa runda w arenie.';
-    if (!this.selectedRun()) return 'Wybierz przebieg.';
+    if (this.experiments.running()) return 'Trwa eksperyment.';
+    return undefined;
+  });
+
+  protected readonly generateBlocker = computed(() => {
+    if (this.store.running()) return 'Trwa praca — zaczekaj albo zatrzymaj.';
+    const other = this.otherWork();
+    if (other) return other;
+    if (!this.store.question().trim()) return 'Wpisz pytanie.';
+    if (this.setup().answerModels.some((m) => !m)) return 'Wybierz oba modele.';
+    return undefined;
+  });
+
+  protected readonly judgeBlocker = computed(() => {
+    if (this.store.running()) return 'Trwa praca — zaczekaj albo zatrzymaj.';
+    const other = this.otherWork();
+    if (other) return other;
+    if (!this.store.answersReady()) return 'Obie odpowiedzi muszą być gotowe.';
     if (!this.judgeIdentity()) return 'Wybierz model sędziego.';
     if (rubricProblems(this.setup().criteria).length > 0) return 'Popraw rubrykę.';
-    if ((this.plan()?.units.length ?? 0) === 0) {
-      return 'Ten przebieg nie ma promptu z co najmniej dwiema zakończonymi odpowiedziami.';
-    }
     return undefined;
+  });
+
+  /** Modele odsłaniają się dopiero po werdykcie — wcześniej widać tylko etykiety. */
+  protected readonly revealed = computed(() => !!this.store.session()?.verdict);
+
+  protected readonly answers = computed(() =>
+    (this.store.session()?.answers ?? []).map((answer) => {
+      const state = answer.state;
+      return {
+        label: answer.label,
+        badgeClass: `badge ${state?.status ?? 'waiting'}`,
+        statusLabel: STATUS_LABELS[state?.status ?? 'waiting'],
+        content: state?.content ?? '',
+        error: state?.error,
+        model: `model ${answer.id}: ${answer.model}`,
+        color: `var(--series-${answer.id})`,
+      };
+    }),
+  );
+
+  protected readonly live = computed(() => this.store.session()?.live);
+
+  protected readonly judgeButton = computed(() =>
+    this.store.session()?.verdict ? 'Oceń ponownie' : 'Oceń',
+  );
+
+  /** Twój typ obok werdyktu sędziego. */
+  protected readonly agreement = computed(() => {
+    const session = this.store.session();
+    const winner = session?.verdict?.result?.winner;
+    const pick = this.store.myPick();
+    if (!session || !winner || !pick) return undefined;
+    const judgePick =
+      winner === 'tie' ? TIE : (session.answers.find((a) => a.id === winner)?.label ?? '?');
+    return pick === judgePick
+      ? `Twój typ (${pick}) zgadza się z sędzią.`
+      : `Twój typ: ${pick}, sędzia: ${judgePick}.`;
   });
 
   // --- akcje ---
 
   protected value(event: Event): string {
     return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  }
+
+  protected setAnswerModel(index: 0 | 1, model: string): void {
+    this.setup.update((s) => {
+      const answerModels: [string, string] = [...s.answerModels];
+      answerModels[index] = model;
+      return { ...s, answerModels };
+    });
   }
 
   protected setModel(model: string): void {
@@ -307,49 +240,15 @@ export class JudgePage {
     this.setup.update((s) => ({ ...s, [key]: value }));
   }
 
-  protected setMode(mode: JudgeMode): void {
-    this.setup.update((s) => ({ ...s, mode }));
-  }
-
   protected setCriteria(criteria: Criterion[]): void {
     this.setup.update((s) => ({ ...s, criteria }));
   }
 
-  protected rerollOrder(): void {
-    this.orderSeed.set(randomSeed());
+  protected generate(): void {
+    if (!this.generateBlocker()) void this.store.generateAnswers();
   }
 
-  protected async start(): Promise<void> {
-    const run = this.selectedRun();
-    const judge = this.judgeIdentity();
-    if (!run || !judge || this.runBlocker()) return;
-    const setup = this.setup();
-    const evaluation = createEvaluation({
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      run,
-      judge: judgeSettings(setup, judge),
-      families: Object.fromEntries(this.evaluatedModels().map((m) => [m.model, m.family])),
-      criteria: setup.criteria,
-      mode: setup.mode,
-      orderSeed: this.orderSeed(),
-    });
-    const done = this.runner.start(run, [evaluation]);
-    this.evaluationId.set(evaluation.id);
-    await done;
-    this.stored.reload();
-  }
-
-  protected async removeEvaluation(): Promise<void> {
-    const evaluation = this.evaluation();
-    if (!evaluation || this.evaluationRunning()) return;
-    if (!confirm('Usunąć tę ocenę sędziego?')) return;
-    try {
-      await this.db.deleteEvaluation(evaluation.id);
-      this.runner.forget([evaluation.id]);
-      this.stored.reload();
-    } catch (error) {
-      this.actionError.set(`Usuwanie nie powiodło się: ${errorMessage(error)}`);
-    }
+  protected judge(): void {
+    if (!this.judgeBlocker()) void this.store.judge();
   }
 }

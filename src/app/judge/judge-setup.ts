@@ -1,13 +1,14 @@
-import { Criterion, JudgeEvaluation, JudgeMode, JudgeSettings, Run } from '../core/domain';
 import { isRecord } from '../core/guards';
-import { parseParameterSize } from '../core/model-facts';
+import { estimateTokens, parseParameterSize } from '../core/model-facts';
 import { ThinkValue } from '../core/ollama-api';
 import { formatInteger, formatNumber } from '../shared/format';
-import { planJudging } from './anonymize';
-import { criterionKey, DEFAULT_CRITERIA } from './rubric';
+import { JudgeModelSettings } from './judge-prompt';
+import { Criterion, criterionKey, DEFAULT_CRITERIA } from './rubric';
 
-/** Ustawienia sędziego zapamiętane między wizytami (localStorage). */
+/** Ustawienia widoku Sędzia zapamiętane między wizytami (localStorage). Wyniki nie są zapisywane. */
 export interface JudgeSetup {
+  /** Dwa modele, które odpowiadają na pytanie. */
+  answerModels: [string, string];
   model: string;
   /** Brak = domyślny tryb modelu (qwen3 domyślnie myśli). */
   think?: ThinkValue;
@@ -15,9 +16,8 @@ export interface JudgeSetup {
   seed: number;
   /** Limit tokenów odpowiedzi sędziego. Bez niego zapętlone pole tekstowe generuje się w nieskończoność. */
   numPredict: number;
-  /** Prompt sędziego zawiera wszystkie odpowiedzi — domyślne 4096 tokenów potrafi nie wystarczyć. */
+  /** Prompt sędziego zawiera obie odpowiedzi — domyślne 4096 tokenów potrafi nie wystarczyć. */
   numCtx: number;
-  mode: JudgeMode;
   criteria: Criterion[];
 }
 
@@ -25,12 +25,12 @@ const STORAGE_KEY = 'werdykt.judge.setup';
 
 export function defaultJudgeSetup(): JudgeSetup {
   return {
+    answerModels: ['', ''],
     model: '',
     temperature: 0,
     seed: 42,
     numPredict: 1024,
     numCtx: 8192,
-    mode: 'listwise',
     criteria: DEFAULT_CRITERIA.map((c) => ({ ...c })),
   };
 }
@@ -55,6 +55,8 @@ export function parseJudgeSetup(value: unknown): JudgeSetup {
     const v = value[key];
     return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
   };
+  const text = (v: unknown) => (typeof v === 'string' ? v : '');
+  const answerModels = Array.isArray(value['answerModels']) ? value['answerModels'] : [];
   const think = value['think'];
   const criteria = Array.isArray(value['criteria'])
     ? value['criteria'].flatMap((item): Criterion[] => {
@@ -66,14 +68,27 @@ export function parseJudgeSetup(value: unknown): JudgeSetup {
       })
     : [];
   return {
-    model: typeof value['model'] === 'string' ? value['model'] : defaults.model,
+    answerModels: [text(answerModels[0]), text(answerModels[1])],
+    model: text(value['model']),
     ...(typeof think === 'boolean' || typeof think === 'string' ? { think } : {}),
     temperature: number('temperature', defaults.temperature),
     seed: number('seed', defaults.seed),
     numPredict: number('numPredict', defaults.numPredict),
     numCtx: number('numCtx', defaults.numCtx),
-    mode: value['mode'] === 'pairwise' ? 'pairwise' : 'listwise',
     criteria: criteria.length > 0 ? criteria : defaults.criteria,
+  };
+}
+
+export function judgeModelSettings(setup: JudgeSetup): JudgeModelSettings {
+  return {
+    model: setup.model,
+    ...(setup.think === undefined ? {} : { think: setup.think }),
+    options: {
+      temperature: setup.temperature,
+      seed: setup.seed,
+      num_predict: setup.numPredict,
+      num_ctx: setup.numCtx,
+    },
   };
 }
 
@@ -82,23 +97,6 @@ export interface ModelIdentity {
   model: string;
   family: string;
   parameterSize: string;
-}
-
-export function judgeSettings(
-  setup: JudgeSetup,
-  identity: ModelIdentity,
-  overrides: { seed?: number; temperature?: number } = {},
-): JudgeSettings {
-  return {
-    ...identity,
-    ...(setup.think === undefined ? {} : { think: setup.think }),
-    options: {
-      temperature: overrides.temperature ?? setup.temperature,
-      seed: overrides.seed ?? setup.seed,
-      num_predict: setup.numPredict,
-      num_ctx: setup.numCtx,
-    },
-  };
 }
 
 /** Poniżej tej liczby parametrów sędzia jest „mały”. */
@@ -121,12 +119,13 @@ export function judgeWarnings(
     );
   }
   if (evaluated.some((m) => m.model === judge.model)) {
-    warnings.push(`Sędzia ocenia także własne odpowiedzi (${judge.model}).`);
+    warnings.push(`Sędzia ocenia także własną odpowiedź (${judge.model}).`);
   }
   const sameFamily = evaluated.filter((m) => m.family === judge.family && m.model !== judge.model);
   if (sameFamily.length > 0) {
+    const models = [...new Set(sameFamily.map((m) => m.model))].join(', ');
     warnings.push(
-      `Sędzia jest z tej samej rodziny (${judge.family}) co ${sameFamily.map((m) => m.model).join(', ')}. Modele z jednej rodziny piszą podobnie i mogą ten styl faworyzować.`,
+      `Sędzia jest z tej samej rodziny (${judge.family}) co ${models}. Modele z jednej rodziny piszą podobnie i mogą ten styl faworyzować.`,
     );
   }
   if (thinking.supported && thinking.think !== false && thinking.numPredict < 2048) {
@@ -137,52 +136,17 @@ export function judgeWarnings(
   return warnings;
 }
 
-/** Polski tekst to ok. 3 znaki na token (angielski ~4) — szacujemy ostrożnie, bez tokenizera. */
-const CHARS_PER_TOKEN = 3;
-
 /**
- * Zmierzone w Ollamie 0.40.24: prompt dłuższy niż num_ctx jest obcinany bez błędu do ok. połowy
- * kontekstu, a wiadomość systemowa z początku przepada. Dla sędziego to utrata rubryki.
+ * Zmierzone w Ollamie 0.40.24: prompt dłuższy niż num_ctx część modeli (llama3.2, qwen3) obcina
+ * bez błędu do ok. połowy kontekstu — wiadomość systemowa z początku przepada, a dla sędziego
+ * to utrata rubryki. Inne (gemma3) odrzucają żądanie błędem HTTP 400.
  */
 export function contextWarning(
   promptChars: number,
   numPredict: number,
   numCtx: number,
 ): string | undefined {
-  const estimated = Math.ceil(promptChars / CHARS_PER_TOKEN);
+  const estimated = estimateTokens(promptChars);
   if (estimated + numPredict <= numCtx) return undefined;
-  return `Najdłuższy prompt sędziego to ok. ${formatInteger(estimated)} tokenów (szacunek: znaki / 3), a razem z limitem odpowiedzi (${numPredict}) to więcej niż num_ctx (${numCtx}). Za długi prompt Ollama obcina bez błędu — zostaje ok. połowa kontekstu, a rubryka z początku przepada. Zwiększ num_ctx.`;
-}
-
-export function createEvaluation(params: {
-  id: string;
-  createdAt: string;
-  run: Run;
-  judge: JudgeSettings;
-  families: Record<string, string>;
-  criteria: readonly Criterion[];
-  mode: JudgeMode;
-  orderSeed: number;
-  reversed?: boolean;
-  purpose?: JudgeEvaluation['purpose'];
-  experimentId?: string;
-  variant?: string;
-}): JudgeEvaluation {
-  const reversed = params.reversed ?? false;
-  return {
-    id: params.id,
-    runId: params.run.id,
-    createdAt: params.createdAt,
-    purpose: params.purpose ?? 'main',
-    ...(params.experimentId === undefined ? {} : { experimentId: params.experimentId }),
-    ...(params.variant === undefined ? {} : { variant: params.variant }),
-    judge: params.judge,
-    families: params.families,
-    criteria: params.criteria.map((c) => ({ ...c })),
-    mode: params.mode,
-    orderSeed: params.orderSeed,
-    reversed,
-    planned: planJudging(params.run, params.mode, params.orderSeed, reversed).units.length,
-    verdicts: [],
-  };
+  return `Prompt sędziego to ok. ${formatInteger(estimated)} tokenów (szacunek: znaki / 2,5), a razem z limitem odpowiedzi (${numPredict}) to więcej niż num_ctx (${numCtx}). Za długi prompt Ollama obcina bez błędu (zostaje ok. połowa kontekstu, a rubryka z początku przepada) albo — przy części modeli — odrzuca błędem HTTP 400. Zwiększ num_ctx.`;
 }

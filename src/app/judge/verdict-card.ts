@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Criterion, JudgeVerdict, Run } from '../core/domain';
 import { streamingBody } from '../core/ollama-client';
 import { formatInteger, formatScore } from '../shared/format';
-import { verdictScores, winnerByScores } from './scoring';
+import { JudgeAnswer, JudgeVerdict } from './judge-store';
+import { verdictScores, winnerByScores } from './rubric';
 
 const STATUS_LABELS: Record<JudgeVerdict['status'], string> = {
   ok: 'werdykt',
@@ -10,7 +10,7 @@ const STATUS_LABELS: Record<JudgeVerdict['status'], string> = {
   stopped: 'przerwany',
 };
 
-/** Jeden werdykt: oceny z odsłoniętymi modelami, uzasadnienia, surowe próby i pełne żądanie. */
+/** Werdykt: oceny z odsłoniętymi modelami, uzasadnienia, surowe próby i pełne żądanie. */
 @Component({
   selector: 'app-verdict-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,7 +30,7 @@ const STATUS_LABELS: Record<JudgeVerdict['status'], string> = {
             <thead>
               <tr>
                 <th>Etykieta → model</th>
-                @for (criterion of criteria(); track criterion.id) {
+                @for (criterion of verdict().criteria; track criterion.id) {
                   <th class="num" [title]="criterion.description">
                     {{ criterion.name }} <span class="muted">×{{ criterion.weight }}</span>
                   </th>
@@ -159,16 +159,15 @@ const STATUS_LABELS: Record<JudgeVerdict['status'], string> = {
 })
 export class VerdictCard {
   readonly verdict = input.required<JudgeVerdict>();
-  readonly run = input.required<Run>();
-  readonly criteria = input.required<Criterion[]>();
+  readonly answers = input.required<JudgeAnswer[]>();
 
   protected readonly statusLabel = computed(() => STATUS_LABELS[this.verdict().status]);
   protected readonly badgeClass = computed(() => `badge ${this.verdict().status}`);
 
-  private configName(configId: string): { name: string; color: string } {
-    const index = this.run().configs.findIndex((c) => c.id === configId);
-    const model = this.run().configs[index]?.model ?? '?';
-    return { name: `#${index + 1} ${model}`, color: `var(--series-${index + 1})` };
+  /** Kolor idzie za modelem z formularza (model 1, model 2), nie za etykietą. */
+  private configName(answerId: string): { name: string; color: string } {
+    const model = this.answers().find((a) => a.id === answerId)?.model ?? '?';
+    return { name: `model ${answerId}: ${model}`, color: `var(--series-${answerId})` };
   }
 
   /** Kolejność, w jakiej sędzia widział odpowiedzi. */
@@ -182,11 +181,11 @@ export class VerdictCard {
   protected readonly rows = computed(() => {
     const verdict = this.verdict();
     const result = verdict.result;
-    const weighted = result ? verdictScores(result, this.criteria()) : {};
+    const weighted = result ? verdictScores(result.scores, verdict.criteria) : {};
     return Object.entries(verdict.labels).map(([label, configId]) => ({
       label,
       ...this.configName(configId),
-      scores: this.criteria().map((c) => result?.scores[configId]?.[c.id] ?? '—'),
+      scores: verdict.criteria.map((c) => result?.scores[configId]?.[c.id] ?? '—'),
       weighted: formatScore(weighted[configId]),
       winner: result?.winner === configId,
       comment: result?.comments[configId] ?? '',
@@ -208,7 +207,7 @@ export class VerdictCard {
   protected readonly inconsistency = computed(() => {
     const result = this.verdict().result;
     if (!result) return undefined;
-    const byScores = winnerByScores(result, this.criteria());
+    const byScores = winnerByScores(result.scores, this.verdict().criteria);
     if (byScores === result.winner) return undefined;
     const expected =
       byScores === 'tie'

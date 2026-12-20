@@ -14,6 +14,11 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const links = (fixture.nativeElement as HTMLElement).querySelectorAll('nav a');
-    expect(Array.from(links, (a) => a.textContent?.trim())).toContain('Modele');
+    expect(Array.from(links, (a) => a.textContent?.trim())).toEqual([
+      'Modele',
+      'Arena',
+      'Sędzia',
+      'Eksperymenty',
+    ]);
   });
 });

@@ -1,5 +1,16 @@
 import { InstalledModel, RunningModel, ShowResponse, ThinkValue } from './ollama-api';
 
+/**
+ * Szacunek tokenów bez tokenizera. Zmierzone w Ollamie 0.40.24 na polskim tekście: ok. 2,4 znaku
+ * na token (gemma3, llama3.2, qwen3; angielski ma ok. 4). Bierzemy 2,5 — lepiej przeszacować prompt
+ * niż dać się zaskoczyć obcięciu.
+ */
+export const CHARS_PER_TOKEN = 2.5;
+
+export function estimateTokens(chars: number): number {
+  return Math.ceil(chars / CHARS_PER_TOKEN);
+}
+
 const SIZE_SUFFIX: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
 
 /** "8.2B" → 8.2e9, "566.70M" → 5.667e8. Nierozpoznany format → undefined. */

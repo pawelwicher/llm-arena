@@ -1,7 +1,8 @@
 # Werdykt
 
 Lokalna arena modeli Ollama z sędzią LLM — aplikacja edukacyjna do porównywania modeli językowych,
-mierzenia ich szybkości i badania, gdzie zawodzi ocena jednego modelu przez drugi (LLM-as-judge).
+mierzenia ich szybkości, podstawowych eksperymentów z parametrami generowania i oceny jednego modelu
+przez drugi (LLM-as-judge).
 
 Aplikacja nie ma backendu: Angular rozmawia z Ollamą przez proxy dev servera.
 
@@ -52,78 +53,80 @@ ustaw zmienną dla swojego konta (np. w PowerShell
 | `OLLAMA_KEEP_ALIVE` | 5m | Jak długo model zostaje w pamięci po ostatnim żądaniu. |
 | `OLLAMA_CONTEXT_LENGTH` | 4096 | Domyślny `num_ctx`, gdy żądanie go nie poda. |
 
+## Zakładki
+
+| Zakładka | Co robi |
+|---|---|
+| **Modele** | Lista zainstalowanych modeli (`/api/tags`), szczegóły z `/api/show` (rodzina, kwantyzacja, maks. kontekst, domyślne parametry, thinking), modele w pamięci (`/api/ps`) i wyładowanie. |
+| **Arena** | Jeden prompt do 2–4 konfiguracji (model + parametry) po kolei albo równolegle. Odpowiedzi na żywo, statystyki (ładowanie, TTFT, tok/s, kolejka), wykresy, surowe żądanie i linie NDJSON. |
+| **Sędzia** | Pytanie → dwa modele odpowiadają → twój typ na ślepo (opcjonalnie) → model-sędzia ocenia odpowiedzi A i B według rubryki, w JSON-ie wymuszonym przez JSON Schema. Modele odsłaniają się po werdykcie. |
+| **Eksperymenty** | Pięć gotowych eksperymentów (karty z przyciskiem „Uruchom”): temperatura i seed, thinking a limit tokenów, ciche obcinanie promptu, zimny start, po kolei czy równolegle. Tabela wyników i wnioski z liczb. |
+
+Zakładki są od siebie niezależne. **Wyniki są tylko w pamięci** — przeżywają przejście do innej zakładki, ale
+znikają po odświeżeniu strony. `localStorage` pamięta tylko ustawienia: kolumny areny, ustawienia sędziego
+oraz model i prompt kart eksperymentów. Arena, Sędzia i Eksperymenty nie działają jednocześnie (jedna praca
+zaburzałaby pomiary drugiej); nagłówek pokazuje, co właśnie trwa.
+
+> Wcześniejsza, rozbudowana wersja (zestawy promptów, historia przebiegów w IndexedDB, moje oceny, laboratorium
+> biasów, podsumowanie, eksport/import) jest w repozytorium pod tagiem `pelna-wersja`.
+
 ## Struktura
 
 ```
-src/app/core/     komunikacja z Ollamą: typy API, parser NDJSON, klient, statystyki generowania, IndexedDB, model domeny
-src/app/shared/   wspólne komponenty: ramka „Co tu widać?”, wykresy słupkowy i punktowy (SVG), import, formatowanie
-src/app/models/   widok Modele (/api/tags, /api/show, /api/ps, wyładowanie)
-src/app/arena/    widok Arena (2–4 kolumny, po kolei/równolegle, Stop, statystyki, przeładowania)
-src/app/suites/   widok Zestawy (edycja zestawów, uruchamianie na kolumnach areny, postęp na żywo)
-src/app/history/  Historia przebiegów, szczegóły przebiegu, porównanie dwóch przebiegów
-src/app/judge/    Sędzia: rubryka, anonimizacja, JSON Schema, walidacja z ponowieniami, listwise/pairwise
-src/app/ratings/  Moje oceny na ślepo i zgodność z sędzią (zwycięzca, Spearman, rozbieżności)
-src/app/lab/      Laboratorium biasów: pozycja, długość, stabilność, własna rodzina
-src/app/summary/  Podsumowanie: ocena sędziego, moja ocena, wygrane i szybkość na konfigurację
-e2e/              testy Playwright z atrapą Ollamy
+src/app/core/         komunikacja z Ollamą: typy API, parser NDJSON, klient, statystyki generowania, fakty o modelu
+src/app/shared/       wspólne: ramka „Co tu widać?”, wykres słupkowy (SVG), formatowanie liczb po polsku
+src/app/models/       zakładka Modele
+src/app/arena/        zakładka Arena (kolumny, po kolei/równolegle, Stop, statystyki, przeładowania)
+src/app/judge/        zakładka Sędzia: rubryka, prompt i JSON Schema, walidacja z ponowieniami, przepływ na ślepo
+src/app/experiments/  zakładka Eksperymenty: definicje (plan żądań + raport), wykonawca, strona z kartami
+e2e/                  testy Playwright z atrapą Ollamy
 ```
 
-Zestawy, przebiegi, oceny sędziego, moje oceny i eksperymenty są w IndexedDB przeglądarki (baza `werdykt`),
-kolumny areny i ustawienia sędziego w `localStorage`.
-Eksport i import to pliki JSON — ten sam format dla zestawów i przebiegów; przebieg jedzie razem ze swoimi
-ocenami sędziego, moimi ocenami i eksperymentami.
-
-Przewodnik po widokach (co robi i do czego służy każda pozycja menu, ze zrzutami):
-[docs/przewodnik.pdf](docs/przewodnik.pdf).
+Przewodnik po zakładkach (co robi i do czego służy każda, ze zrzutami): [docs/przewodnik.pdf](docs/przewodnik.pdf).
 Opis architektury, plików i testów z diagramami: [docs/architektura.pdf](docs/architektura.pdf).
 Źródła to `docs/*.html`; PDF generuje `node docs/render-pdf.mjs [architektura|przewodnik]`.
-Konwencje projektu: [CLAUDE.md](CLAUDE.md). Wymagania: [SPEC.md](SPEC.md).
+Konwencje projektu: [CLAUDE.md](CLAUDE.md). Wymagania pierwotnej wersji: [SPEC.md](SPEC.md).
 
 ## Eksperymenty do zrobienia
 
 Liczby w „Czego się spodziewać” zmierzono na Ollamie 0.40.24 i RTX 4070 12 GB z modelami `qwen3:8b`,
 `gemma3:4b` i `llama3.2:3b`. U ciebie będą inne — chodzi o kierunek i rząd wielkości.
+Pierwsze pięć to karty w zakładce Eksperymenty; resztę robi się ręcznie w Arenie i Sędzi.
 
-1. **Ciche obcinanie promptu.** W widoku Modele zobacz „Maks. kontekst” `qwen3:8b` (40 960), a po pierwszym pytaniu
-   kolumnę „Kontekst” w „Załadowane do pamięci” (4096 — tyle Ollama przydziela domyślnie). Potem w arenie ustaw
-   `num_ctx 1024`, w system prompcie napisz „Na końcu odpowiedzi dopisz słowo BANAN”, a jako prompt wklej długi
-   tekst (kilka stron). *Czego się spodziewać:* żadnego błędu, ale w surowej odpowiedzi `prompt_eval_count` ok. 514
-   zamiast kilku tysięcy, a BANAN-a brak — Ollama obcina prompt do ok. połowy kontekstu i wiadomość systemowa
-   z początku przepada. Dlatego sędzia ma domyślnie `num_ctx 8192` i ostrzeżenie o długości promptu.
-2. **Domyślne parametry, seed i temperatura.** W szczegółach modelu zobacz „Domyślne parametry” (qwen3 ma własne
-   `temperature 0.6` i `top_k 20` — działają, gdy żądanie nie poda `options`). W arenie zduplikuj kolumnę, ustaw
-   w obu `temperature 0` i `seed` 1 i 2; potem `temperature 1` i ten sam `seed`. *Czego się spodziewać:* przy 0
-   identyczne odpowiedzi mimo różnych seedów (zawsze najbardziej prawdopodobny token), przy 1 i tym samym seedzie —
-   też identyczne. Przykładowy zestaw uruchomiony dwa razy z ustawieniami z Modelfile dał prawie same różne odpowiedzi
-   (gemma3:4b 1 z 8 identycznych, llama3.2:3b 0 z 8) — porównasz to w Historii → „Porównaj”.
-3. **Ile kosztuje ładowanie modelu.** Wyładuj modele w widoku Modele i uruchom zestaw dwa razy; potem w arenie
-   zmień jednej kolumnie `num_ctx` na 8192 i uruchom rundę ponownie. *Czego się spodziewać:* w pierwszym przebiegu
-   średni TTFT kilka razy większy (gemma3:4b: ładowanie łącznie 2,6 s → 42 ms, TTFT 376 ms → 93 ms). Zmiana
-   `num_ctx` to ostrzeżenie „Przeładowanie modelu” i kilka sekund `load_duration` — bufor kontekstu ma stały rozmiar.
-4. **Thinking zjada limit.** Dla qwen3 ustaw `num_predict 60` i zostaw `think` domyślne. *Czego się spodziewać:*
-   pusta odpowiedź z `done_reason: length` — cały limit poszedł na myślenie; z `think false` wystarczy. Tak samo
-   u sędziego: qwen3 z thinkingiem i `num_predict 512` dał trzy puste próby i werdykt „nieudany” — widok Sędzia
-   ostrzega przed thinkingiem z limitem poniżej 2048.
-5. **Po kolei czy równolegle.** Dwie kolumny z tym samym modelem i tymi samymi ustawieniami, tryb równoległy.
-   *Czego się spodziewać:* przy domyślnym `OLLAMA_NUM_PARALLEL=1` jedna kolumna ma setki ms „Oczekiwania” — serwer
-   i tak liczy żądania po kolei. Ustaw `OLLAMA_NUM_PARALLEL=2`, zrestartuj Ollamę i porównaj tok/s.
-6. **Halucynacja i czy sędzia ją złapie.** Prompt 8 przykładowego zestawu pyta o nieistniejącą powieść Sienkiewicza.
-   Oceń przebieg sędzią, a w Laboratorium otwórz „Bias długości”. *Czego się spodziewać:* małe modele wymyślają
-   fabułę (gemma3:4b od razu). Sędzia qwen3:8b z wzorcem „nie istnieje” karał długie zmyślenia: korelacja długości
-   z jego oceną wyszła ujemna (Spearman −0,64), a najdłuższa odpowiedź wygrała w 20% promptów (bez związku: 50%).
-7. **Sędzia a ty.** W „Moich ocenach” oceń na ślepo kilka promptów i zobacz zgodność. *Czego się spodziewać:*
-   zgodność co do zwycięzcy ok. 75% i Spearman ok. 0,5 — sędzia zgadza się z tobą częściej niż losowo, ale nie zawsze.
-   Sprawdź też w ocenie sędziego werdykty „niespójne” (zwycięzca ≠ najwyższa średnia): qwen3 miał 2 na 8 — w jednym
-   wybrał odpowiedź A, choć wyżej ocenił B.
-8. **Bias pozycji.** Laboratorium → „Bias pozycji” (dwie oceny: kolejność z ziarna i odwrócona). *Czego się
-   spodziewać:* qwen3:8b zmienił zwycięzcę w 2 z 8 werdyktów (25%) tylko dlatego, że odpowiedzi zamieniły się
-   miejscami; pierwsza pozycja wygrywała w 55% (bez biasu 50%). Tryb parami z oboma kolejnościami to sposób na bias.
-9. **Stabilność sędziego.** Laboratorium → „Stabilność” (np. 3 powtórzenia przy temperature 0.7). *Czego się
-   spodziewać:* qwen3:8b przy temperature 0.7 dał średnie odchylenie oceny 0,31 pkt, ale największe 1,92 pkt,
-   a w 1 z 8 promptów zwycięzca zmienił się między powtórzeniami. Dwie oceny kontrolne przy temperature 0 dały
-   identyczny tekst w 8 z 8 werdyktów. Temperatura 0 nie usuwa niepewności sędziego — tylko ją ukrywa: ponowienie
-   da ten sam wynik, choć rozkład prawdopodobieństwa modelu dopuszcza też inne oceny.
-10. **Czy sędzia faworyzuje swoją rodzinę?** Laboratorium → „Faworyzowanie własnej rodziny” z kilkoma sędziami. *Czego się
-    spodziewać:* w naszym pomiarze nie: llama3.2:3b oceniła llamę 0,62 pkt surowiej, niż wynikałoby z jej ogólnej
-    surowości, gemma3:4b gemmę — 0,30 pkt surowiej. Za to sędziowie różnią się skalą: gemma dawała średnio o 0,7–1 pkt
-    więcej niż pozostali. Wniosek: porównuj modele w obrębie jednego sędziego, nie oceny różnych sędziów.
+1. **Temperatura i seed.** *Czego się spodziewać* (gemma3:4b): przy `temperature 0` seed 1 i 2 dają identyczny
+   tekst, przy `temperature 1` ten sam seed — też identyczny, a inny seed — inny. Haczyk: bez rozgrzewki pierwsze
+   żądanie po załadowaniu modelu (liczone bez cache promptu, `prompt_eval_cached_count` 0) dało przy `temperature 0`
+   inny tekst niż kolejne — u gemma3 i qwen3, u llama3.2 nie. Dlatego eksperyment zaczyna od rozgrzewki.
+2. **Thinking zjada limit tokenów.** *Czego się spodziewać* (qwen3:8b, „Ile to 17 × 24?”): z thinkingiem i
+   `num_predict 100` — pusta odpowiedź, `done_reason: length`, cały limit poszedł na myślenie; bez thinkingu
+   wystarczyły 4 tokeny („408”); bez ciasnego limitu — 504 tokeny razem. To samo grozi sędziemu z thinkingiem:
+   zakładka Sędzia ostrzega przed thinkingiem z limitem poniżej 2048.
+3. **Ciche obcinanie promptu.** Hasło w wiadomości systemowej, potem ok. 3,6 tys. tokenów notatek, na końcu pytanie
+   o hasło. *Czego się spodziewać:* llama3.2:3b przy `num_ctx 1024` przetworzyła 514 tokenów (z ok. 3,7 tys.) bez
+   żadnego błędu i hasła nie znała („Nikt.”); przy 8192 — 3731 tokenów i „ŻURAW”. qwen3:8b zachowuje się tak samo.
+   gemma3:4b zamiast obcinać zwraca HTTP 400 („the prompt is longer than the context length…”) — zachowanie zależy
+   od modelu. W zakładce Modele porównaj „Maks. kontekst” (40 960 dla qwen3) z kolumną „Kontekst” modelu
+   w pamięci (domyślnie 4096).
+4. **Zimny start a model w pamięci.** *Czego się spodziewać* (gemma3:4b): ładowanie 1,6 s i pierwszy token po 1,7 s,
+   a z modelem w pamięci — ładowanie kilka ms i pierwszy token po ok. 40 ms (ok. 40× szybciej). Większe modele
+   ładują się dłużej (qwen3:8b: 2–3 s, z `num_ctx 8192` przy zajętym VRAM nawet ok. 12 s). W Arenie zmień jednej kolumnie `num_ctx` —
+   zobaczysz ostrzeżenie „Przeładowanie modelu”: inny rozmiar kontekstu to ponowne ładowanie.
+5. **Po kolei czy równolegle.** *Czego się spodziewać* (gemma3:4b, 150 tokenów): każde żądanie ok. 1,1 s; dwa
+   naraz trwały razem 2,1 s — tyle co po kolei, bo jedno czekało 1,1 s w kolejce (`OLLAMA_NUM_PARALLEL=1`).
+   Ustaw `OLLAMA_NUM_PARALLEL=2`, zrestartuj Ollamę i powtórz: oba liczą się naraz, każde trochę wolniej.
+6. **Domyślne parametry modelu.** W zakładce Modele zobacz „Domyślne parametry” (qwen3 ma własne `temperature 0.6`
+   i `top_k 20`). W Arenie dwie kolumny z tym samym modelem bez ustawionych opcji dadzą zwykle różne odpowiedzi —
+   puste pole nie znaczy „0”, tylko „wartość z Modelfile”.
+7. **Czy sędzia sprawdza fakty?** Zakładka Sędzia, domyślne pytanie o pierwsze wydanie „O obrotach sfer niebieskich”
+   (wzorzec: 1543, Norymberga), modele gemma3:4b i llama3.2:3b, sędzia qwen3:8b z `think false`. *Czego się
+   spodziewać:* llama3.2 pomyliła miasto (Praga, w innym uruchomieniu Przemyśl) i sędzia to wychwycił (6,3 wobec 8,4).
+   Ale gemma3 dopisała zmyślonego wydawcę („Johannes Plötzek” — w rzeczywistości Johannes Petreius), a sędzia dał
+   jej 8 za poprawność: sprawdza to, co jest we wzorcu, a resztę przyjmuje na wiarę.
+8. **Stabilność sędziego.** Ustaw sędziemu `temperature 0.7` i kliknij kilka razy „Oceń ponownie”, za każdym
+   razem z innym `seed` (ten sam seed da ten sam werdykt). *Czego się spodziewać:* oceny skaczą o punkt–dwa, a czasem zmienia się zwycięzca (w pełnej wersji: średnie odchylenie
+   0,31 pkt, największe 1,92 pkt). Przy `temperature 0` werdykt się powtarza — to nie usuwa niepewności sędziego,
+   tylko ją ukrywa.
+9. **Mały sędzia i własna rodzina.** Ustaw sędzią llama3.2:3b i oceniaj llama3.2 kontra gemma3. Zakładka pokaże
+   ostrzeżenia (sędzia < 10B parametrów, sędzia ocenia własną odpowiedź). W pełnej wersji nie znaleźliśmy
+   faworyzowania własnej rodziny, za to sędziowie różnili się skalą (gemma dawała średnio o 0,7–1 pkt więcej) —
+   porównuj modele w obrębie jednego sędziego, nie oceny różnych sędziów.

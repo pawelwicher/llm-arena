@@ -1,7 +1,16 @@
-import { Criterion, VerdictResult } from '../core/domain';
 import { isRecord } from '../core/guards';
 import { errorMessage } from '../core/ollama-client';
 import { TIE } from './judge-prompt';
+import { Criterion } from './rubric';
+
+/** Werdykt po zmapowaniu etykiet z powrotem na odpowiedzi — klucze to id odpowiedzi. */
+export interface VerdictResult {
+  comments: Record<string, string>;
+  scores: Record<string, Record<string, number>>;
+  comparison: string;
+  /** Id zwycięskiej odpowiedzi albo 'tie' (remis). */
+  winner: string;
+}
 
 /** Werdykt w etykietach (A, B, …) — tak, jak napisał go sędzia. */
 export interface LabeledVerdict {
@@ -119,7 +128,7 @@ function fail(error: string): VerdictParse {
   return { ok: false, errors: [error] };
 }
 
-/** Dopiero tu etykiety wracają do konfiguracji — sędzia ich nie znał. */
+/** Dopiero tu etykiety wracają do odpowiedzi — sędzia nie wiedział, który model napisał którą. */
 export function toVerdictResult(
   verdict: LabeledVerdict,
   labels: Record<string, string>,
@@ -127,9 +136,9 @@ export function toVerdictResult(
   const comments: VerdictResult['comments'] = {};
   const scores: VerdictResult['scores'] = {};
   for (const [label, answer] of Object.entries(verdict.answers)) {
-    const configId = labels[label];
-    comments[configId] = answer.comment;
-    scores[configId] = answer.scores;
+    const answerId = labels[label];
+    comments[answerId] = answer.comment;
+    scores[answerId] = answer.scores;
   }
   return {
     comments,

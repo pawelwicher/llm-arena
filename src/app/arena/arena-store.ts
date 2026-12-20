@@ -5,18 +5,11 @@ import {
   createColumn,
   parseStoredColumns,
 } from '../core/column-config';
-import { Database } from '../core/db';
-import { Run, RunMode, SuitePrompt } from '../core/domain';
-import {
-  consumeStream,
-  endGeneration,
-  GenerationState,
-  startGeneration,
-  toResult,
-} from '../core/generation';
+import { consumeStream, endGeneration, GenerationState, startGeneration } from '../core/generation';
 import { ChatRequest, RunningModel } from '../core/ollama-api';
 import { OllamaClient } from '../core/ollama-client';
-import { excerpt } from '../shared/format';
+
+export type RunMode = 'sequential' | 'parallel';
 
 export const MIN_COLUMNS = 2;
 export const MAX_COLUMNS = 4;
@@ -38,11 +31,13 @@ export interface ArenaRound {
   columns: ColumnRun[];
 }
 
-/** Stan areny w serwisie root: generowanie trwa dalej po przejściu na inny widok. */
+/**
+ * Stan areny w serwisie root: generowanie trwa dalej po przejściu na inny widok.
+ * Wyniki rundy są tylko w pamięci; kolumny (model + ustawienia) zostają w localStorage.
+ */
 @Injectable({ providedIn: 'root' })
 export class ArenaStore {
   private readonly ollama = inject(OllamaClient);
-  private readonly db = inject(Database);
   private controllers = new Map<string, AbortController>();
 
   readonly columns = signal<ColumnConfig[]>(loadColumns() ?? [createColumn(), createColumn()]);
@@ -52,8 +47,6 @@ export class ArenaStore {
   readonly running = signal(false);
   /** /api/ps po zakończeniu rundy. */
   readonly loadedAfter = signal<RunningModel[] | undefined>(undefined);
-  /** Id przebiegu, pod którym zapisano bieżącą rundę. */
-  readonly savedRunId = signal<string | undefined>(undefined);
 
   readonly canAddColumn = computed(() => !this.running() && this.columns().length < MAX_COLUMNS);
   readonly canRemoveColumn = computed(() => !this.running() && this.columns().length > MIN_COLUMNS);
@@ -93,7 +86,6 @@ export class ArenaStore {
     if (!prompt || this.running() || configs.some((c) => !c.model)) return;
 
     this.running.set(true);
-    this.savedRunId.set(undefined);
     this.controllers = new Map(configs.map((c) => [c.id, new AbortController()]));
     const mode = this.mode();
     try {
@@ -117,15 +109,6 @@ export class ArenaStore {
       this.running.set(false);
       this.loadedAfter.set(await this.ollama.listRunning().catch(() => undefined));
     }
-  }
-
-  /** Zapisuje zakończoną rundę jako przebieg z jednym promptem (do historii, sędziego i ocen). */
-  async saveRound(): Promise<void> {
-    const round = this.round();
-    if (!round || this.running() || this.savedRunId()) return;
-    const run = roundToRun(round, { id: crypto.randomUUID(), createdAt: new Date().toISOString() });
-    await this.db.putRun(run);
-    this.savedRunId.set(run.id);
   }
 
   stop(id: string): void {
@@ -169,30 +152,6 @@ export class ArenaStore {
         },
     );
   }
-}
-
-export function roundToRun(round: ArenaRound, meta: { id: string; createdAt: string }): Run {
-  const prompt: SuitePrompt = {
-    id: 'prompt-1',
-    text: round.prompt,
-    system: '',
-    category: 'arena',
-    reference: '',
-    criteria: '',
-  };
-  return {
-    ...meta,
-    name: excerpt(round.prompt, 60),
-    source: 'arena',
-    mode: round.mode,
-    configs: round.columns.map((c) => c.config),
-    prompts: [prompt],
-    generations: round.columns.flatMap((c) =>
-      c.state
-        ? [{ promptId: prompt.id, configId: c.config.id, request: c.request, ...toResult(c.state) }]
-        : [],
-    ),
-  };
 }
 
 function loadColumns(): ColumnConfig[] | undefined {

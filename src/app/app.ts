@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { JudgeRunner } from './judge/judge-runner';
-import { SuiteRunner } from './suites/suite-runner';
+import { ArenaStore } from './arena/arena-store';
+import { ExperimentRunner } from './experiments/experiment-runner';
+import { EXPERIMENTS } from './experiments/experiments';
+import { JudgeStore } from './judge/judge-store';
 
 @Component({
   selector: 'app-root',
@@ -11,38 +13,26 @@ import { SuiteRunner } from './suites/suite-runner';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
-  private readonly runner = inject(SuiteRunner);
-  private readonly judge = inject(JudgeRunner);
+  private readonly arena = inject(ArenaStore);
+  private readonly judge = inject(JudgeStore);
+  private readonly experiments = inject(ExperimentRunner);
 
   protected readonly links = [
     { path: '/models', label: 'Modele' },
     { path: '/arena', label: 'Arena' },
-    { path: '/suites', label: 'Zestawy' },
-    { path: '/history', label: 'Historia' },
     { path: '/judge', label: 'Sędzia' },
-    { path: '/ratings', label: 'Moje oceny' },
-    { path: '/lab', label: 'Laboratorium' },
-    { path: '/summary', label: 'Podsumowanie' },
+    { path: '/experiments', label: 'Eksperymenty' },
   ];
 
-  /** Przebieg zestawu trwa także wtedy, gdy oglądasz inny widok. */
-  protected readonly suiteProgress = computed(() => {
-    const run = this.runner.run();
-    if (!this.runner.running() || !run) return undefined;
-    const total = run.prompts.length * run.configs.length;
-    return { id: run.id, text: `${run.name}: ${run.generations.length}/${total}` };
-  });
-
-  /** Ocena sędziego (albo eksperyment laboratorium) też trwa w tle. */
-  protected readonly judgeProgress = computed(() => {
-    const evaluation = this.judge.evaluation();
-    if (!this.judge.running() || !evaluation) return undefined;
-    const { index, total } = this.judge.queue();
-    const queue = total > 1 ? ` (ocena ${index + 1}/${total})` : '';
-    return {
-      runId: evaluation.runId,
-      lab: evaluation.purpose === 'lab',
-      text: `Sędzia: ${evaluation.verdicts.length}/${evaluation.planned}${queue}`,
-    };
+  /** Generowanie trwa także wtedy, gdy oglądasz inny widok — pasek pokazuje, co pracuje. */
+  protected readonly activity = computed(() => {
+    if (this.arena.running()) return { path: '/arena', text: 'Arena generuje' };
+    if (this.judge.running()) return { path: '/judge', text: 'Sędzia pracuje' };
+    const current = this.experiments.current();
+    if (current) {
+      const title = EXPERIMENTS.find((e) => e.id === current)?.title ?? current;
+      return { path: '/experiments', text: `Eksperyment: ${title}` };
+    }
+    return undefined;
   });
 }

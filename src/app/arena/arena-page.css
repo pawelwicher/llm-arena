@@ -6,11 +6,6 @@
   margin-top: 0.6rem;
 }
 
-.save,
-.saved {
-  margin-left: auto;
-}
-
 .mode {
   display: flex;
   gap: 0.9rem;

@@ -1,0 +1,71 @@
+:host {
+  display: block;
+  max-width: 78rem;
+}
+
+.description {
+  max-width: 85ch;
+  margin-top: 0;
+}
+
+.inputs {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) 1fr;
+  gap: 0.5rem 1rem;
+  align-items: end;
+}
+
+.inputs label.prompt {
+  max-width: 48rem;
+}
+
+.run-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 0.9rem 0;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+td:first-child {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.findings {
+  margin: 0.75rem 0 0;
+  padding-left: 1.2rem;
+  max-width: 90ch;
+  line-height: 1.5;
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--accent);
+  margin-top: 0.75rem;
+}
+
+h3 {
+  font-size: 0.9rem;
+  margin: 0.9rem 0 0.3rem;
+}
+
+.raw-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+pre.raw {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+  max-height: 18rem;
+  overflow: auto;
+  margin: 0;
+}

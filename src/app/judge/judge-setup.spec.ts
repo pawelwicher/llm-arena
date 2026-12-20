@@ -1,4 +1,10 @@
-import { contextWarning, defaultJudgeSetup, judgeWarnings, parseJudgeSetup } from './judge-setup';
+import {
+  contextWarning,
+  defaultJudgeSetup,
+  judgeModelSettings,
+  judgeWarnings,
+  parseJudgeSetup,
+} from './judge-setup';
 
 describe('judgeWarnings', () => {
   const noThinking = { supported: false, numPredict: 1024 };
@@ -12,7 +18,7 @@ describe('judgeWarnings', () => {
     );
     expect(warnings).toHaveLength(3);
     expect(warnings[0]).toContain('4,3 mld');
-    expect(warnings[1]).toContain('własne odpowiedzi');
+    expect(warnings[1]).toContain('własną odpowiedź');
     expect(warnings[2]).toContain('gemma3:12b');
   });
 
@@ -35,7 +41,7 @@ describe('judgeWarnings', () => {
 describe('contextWarning', () => {
   it('warns when the estimated prompt and the answer limit exceed num_ctx', () => {
     // 12 000 znaków ≈ 4000 tokenów; + 1024 na odpowiedź > 4096
-    expect(contextWarning(12000, 1024, 4096)).toContain('ok. 4000 tokenów');
+    expect(contextWarning(12000, 1024, 4096)).toContain('ok. 4800 tokenów');
     expect(contextWarning(12000, 1024, 8192)).toBeUndefined();
   });
 });
@@ -44,16 +50,26 @@ describe('parseJudgeSetup', () => {
   it('falls back to defaults field by field', () => {
     const setup = parseJudgeSetup({
       model: 'gemma3:4b',
+      answerModels: ['llama3.2:3b', 7],
       temperature: 'gorąco',
-      mode: 'pairwise',
       criteria: [{ name: 'Jakość polszczyzny', description: '', weight: 2 }, { name: 1 }],
     });
     expect(setup.model).toBe('gemma3:4b');
     expect(setup.temperature).toBe(defaultJudgeSetup().temperature);
-    expect(setup.mode).toBe('pairwise');
+    expect(setup.answerModels).toEqual(['llama3.2:3b', '']);
     expect(setup.criteria).toEqual([
       { id: 'jakosc_polszczyzny', name: 'Jakość polszczyzny', description: '', weight: 2 },
     ]);
     expect(parseJudgeSetup(null)).toEqual(defaultJudgeSetup());
+  });
+
+  it('turns the setup into the options of the judge request', () => {
+    const setup = { ...defaultJudgeSetup(), model: 'qwen3:8b', think: false };
+    expect(judgeModelSettings(setup)).toEqual({
+      model: 'qwen3:8b',
+      think: false,
+      options: { temperature: 0, seed: 42, num_predict: 1024, num_ctx: 8192 },
+    });
+    expect(judgeModelSettings(defaultJudgeSetup())).not.toHaveProperty('think');
   });
 });

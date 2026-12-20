@@ -1,0 +1,108 @@
+<h1>Eksperymenty</h1>
+
+<app-explain-box>
+  <p>
+    Każda karta to osobny, krótki eksperyment z parametrami generowania albo wydajnością Ollamy.
+    Kliknij „Uruchom”, a aplikacja wyśle kilka żądań różniących się jednym ustawieniem i zestawi
+    wyniki w tabeli.
+  </p>
+  <p>
+    Wnioski pod tabelą wynikają z liczb tego uruchomienia, a „Surowe żądania” pokazują, czym
+    dokładnie różniły się wywołania. Wyniki są tylko w pamięci — odświeżenie strony je kasuje.
+  </p>
+</app-explain-box>
+
+@if (modelsError(); as error) {
+  <p class="error">Nie udało się pobrać listy modeli z Ollamy: {{ error }}</p>
+}
+
+@for (card of cards(); track card.definition.id) {
+  <section class="card">
+    <h2>{{ card.definition.title }}</h2>
+    <p class="description">{{ card.definition.description }}</p>
+
+    <div class="inputs">
+      <label>
+        Model
+        <select
+          [disabled]="card.running"
+          (change)="save(card.definition, value($event), card.prompt)"
+        >
+          @for (model of card.models; track model) {
+            <option [value]="model" [selected]="model === card.model">{{ model }}</option>
+          }
+        </select>
+      </label>
+      @if (card.hasPrompt) {
+        <label class="prompt">
+          Prompt
+          <input
+            type="text"
+            [value]="card.prompt"
+            [disabled]="card.running"
+            (change)="save(card.definition, card.model, value($event))"
+          />
+        </label>
+      }
+    </div>
+
+    <div class="run-bar">
+      <button
+        type="button"
+        class="primary"
+        (click)="start(card.definition, card.model, card.prompt)"
+        [disabled]="!!card.blocker"
+      >
+        Uruchom
+      </button>
+      <button type="button" (click)="runner.stop()" [disabled]="!card.running">Stop</button>
+      <span class="muted">{{ card.note ?? card.status }}</span>
+      @if (card.blocker && !card.running) {
+        <span class="muted">{{ card.blocker }}</span>
+      }
+    </div>
+    @if (card.error; as error) {
+      <p class="error">{{ error }}</p>
+    }
+
+    @if (card.report; as report) {
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              @for (column of report.columns; track $index) {
+                <th>{{ column }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of report.rows; track $index) {
+              <tr>
+                @for (cell of row; track $index) {
+                  <td>{{ cell }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (report.findings.length > 0) {
+        <ul class="findings">
+          @for (finding of report.findings; track $index) {
+            <li>{{ finding }}</li>
+          }
+        </ul>
+      }
+      <details>
+        <summary>Surowe żądania i ostatnie linie odpowiedzi</summary>
+        @for (item of card.raw; track $index) {
+          <h3>{{ item.label }}</h3>
+          <div class="raw-pair">
+            <pre class="raw">{{ item.request }}</pre>
+            <pre class="raw">{{ item.final }}</pre>
+          </div>
+        }
+      </details>
+    }
+  </section>
+}
