@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Werdykt — opis architektury</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 15mm 15mm 16mm;
+      }
+      :root {
+        --text: #1d2330;
+        --muted: #5f6b7a;
+        --border: #d9dee5;
+        --accent: #2f5bd3;
+        --accent-bg: #eef3ff;
+        --accent-border: #c9d7fb;
+        --soft: #f6f7f9;
+        --mono: 'Cascadia Code', Consolas, ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font: 10pt/1.45 'Segoe UI', system-ui, sans-serif;
+        color: var(--text);
+      }
+      h1 {
+        font-size: 21pt;
+        margin: 0 0 2mm;
+        letter-spacing: -0.01em;
+      }
+      h2 {
+        font-size: 14pt;
+        margin: 7mm 0 2.5mm;
+        padding-bottom: 1mm;
+        border-bottom: 1px solid var(--border);
+        break-after: avoid;
+      }
+      h3 {
+        font-size: 11pt;
+        margin: 4.5mm 0 1.5mm;
+        break-after: avoid;
+      }
+      p {
+        margin: 0 0 2.2mm;
+      }
+      ul {
+        margin: 0 0 2.5mm;
+        padding-left: 5mm;
+      }
+      li {
+        margin-bottom: 1mm;
+      }
+      code {
+        font-family: var(--mono);
+        font-size: 0.88em;
+        background: var(--soft);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 0 0.25em;
+      }
+      .lead {
+        color: var(--muted);
+        margin-bottom: 5mm;
+      }
+      .page-break {
+        break-before: page;
+      }
+      figure {
+        margin: 3mm 0 4mm;
+        break-inside: avoid;
+      }
+      figure svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      figcaption {
+        font-size: 8.8pt;
+        color: var(--muted);
+        margin-top: 1.5mm;
+      }
+      table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        font-size: 9pt;
+        margin-bottom: 2mm;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 1.1mm 2mm;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        font-weight: 600;
+        color: var(--muted);
+        font-size: 8.5pt;
+      }
+      tr {
+        break-inside: avoid;
+      }
+      td:first-child,
+      th:first-child {
+        width: 37%;
+        overflow-wrap: anywhere;
+      }
+      td:first-child code {
+        background: none;
+        border: none;
+        padding: 0;
+      }
+      .callout {
+        background: var(--accent-bg);
+        border: 1px solid var(--accent-border);
+        border-radius: 5px;
+        padding: 2.5mm 3.5mm;
+        margin: 3mm 0;
+        break-inside: avoid;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 6mm;
+      }
+      /* SVG */
+      .box {
+        fill: #fff;
+        stroke: #b9c2ce;
+        stroke-width: 1;
+      }
+      .box-accent {
+        fill: var(--accent-bg);
+        stroke: var(--accent-border);
+        stroke-width: 1;
+      }
+      .box-soft {
+        fill: var(--soft);
+        stroke: #b9c2ce;
+        stroke-width: 1;
+      }
+      .boundary {
+        fill: none;
+        stroke: #9aa5b3;
+        stroke-width: 1;
+        stroke-dasharray: 5 4;
+      }
+      .t {
+        font: 600 12px 'Segoe UI', system-ui, sans-serif;
+        fill: var(--text);
+      }
+      .s {
+        font: 10.5px 'Segoe UI', system-ui, sans-serif;
+        fill: var(--text);
+      }
+      .m {
+        font: 10px 'Segoe UI', system-ui, sans-serif;
+        fill: var(--muted);
+      }
+      .c {
+        font: 10px 'Cascadia Code', Consolas, monospace;
+        fill: var(--text);
+      }
+      .line {
+        stroke: #6b7684;
+        stroke-width: 1.2;
+        fill: none;
+      }
+      .dashed {
+        stroke-dasharray: 4 3;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Werdykt — opis architektury</h1>
+    <p class="lead">
+      Lokalna arena modeli Ollama z sędzią LLM. Stan po etapie 7 (20 grudnia 2026): 8 widoków,
+      166 testów jednostkowych, 5 testów end-to-end.
+    </p>
+
+    <h2>Co robi aplikacja</h2>
+    <p>
+      Werdykt porównuje lokalne modele językowe uruchomione w Ollamie i uczy, jak działa ich ocena:
+      od pojedynczej odpowiedzi w arenie, przez zestawy promptów i ocenę przez model-sędziego
+      (LLM-as-judge), po eksperymenty pokazujące, gdzie taki sędzia się myli. Każdy widok ma ramkę
+      „Co tu widać?”, a surowa komunikacja z Ollamą (żądanie JSON, linie NDJSON) jest widoczna tam,
+      gdzie się odbywa.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Widok i trasa</th>
+          <th>Co robi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Modele <code>/models</code></td>
+          <td>Zainstalowane modele, szczegóły z <code>/api/show</code>, modele w pamięci, wyładowanie.</td>
+        </tr>
+        <tr>
+          <td>Arena <code>/arena</code></td>
+          <td>Ten sam prompt dla 2–4 kolumn (model + parametry), po kolei albo równolegle, Stop, statystyki, wykresy.</td>
+        </tr>
+        <tr>
+          <td>Zestawy <code>/suites</code></td>
+          <td>Listy promptów z wzorcem i kryteriami; uruchomienie na kolumnach areny tworzy przebieg.</td>
+        </tr>
+        <tr>
+          <td>Historia <code>/history</code></td>
+          <td>Zapisane przebiegi, szczegóły, porównanie dwóch przebiegów, eksport i import JSON.</td>
+        </tr>
+        <tr>
+          <td>Sędzia <code>/judge</code></td>
+          <td>Ocena przebiegu przez model: rubryka, anonimizacja A/B/C, JSON Schema, walidacja i ponowienia.</td>
+        </tr>
+        <tr>
+          <td>Moje oceny <code>/ratings</code></td>
+          <td>Ocena na ślepo 1–10 i zgodność z sędzią (zwycięzca, Spearman, rozbieżności).</td>
+        </tr>
+        <tr>
+          <td>Laboratorium <code>/lab</code></td>
+          <td>Eksperymenty z biasami sędziego: pozycja, długość, stabilność, własna rodzina.</td>
+        </tr>
+        <tr>
+          <td>Podsumowanie <code>/summary</code></td>
+          <td>Na konfigurację: ocena sędziego, moja ocena, wygrane, szybkość generowania i czas odpowiedzi.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Architektura</h2>
+    <ul>
+      <li>
+        <strong>Bez backendu.</strong> Angular rozmawia z Ollamą przez proxy dev servera
+        (<code>proxy.conf.json</code>); dane zostają w przeglądarce: przebiegi, zestawy i oceny w
+        IndexedDB, kolumny areny i ustawienia sędziego w <code>localStorage</code>.
+      </li>
+      <li>
+        <strong>Cienkie komponenty, logika w czystych funkcjach.</strong> Szablony nie liczą —
+        dane do widoku przygotowuje <code>computed</code>. Czas, losowość (ziarno RNG) i I/O
+        wchodzą do funkcji jako argumenty.
+      </li>
+      <li>
+        <strong>Stan w sygnałach.</strong> <code>signal</code>, <code>computed</code>,
+        <code>linkedSignal</code> (kopie robocze, zachowany wybór), <code>resource</code> do odczytów
+        z bazy i API. Bez RxJS, bez NgModules, komponenty standalone i zoneless.
+      </li>
+      <li>
+        <strong>Długie zadania w serwisach root.</strong> Runda areny, przebieg zestawu i kolejka
+        ocen sędziego żyją w serwisach <code>providedIn: 'root'</code>, więc przejście do innego
+        widoku ich nie przerywa. Trzy serwisy wzajemnie się blokują (Ollama i tak liczy po kolei).
+      </li>
+      <li>
+        <strong>Bez bibliotek UI i wykresów.</strong> Czysty CSS i SVG; jedyna zależność runtime to
+        <code>idb</code>.
+      </li>
+    </ul>
+    <figure>
+      <svg viewBox="0 0 680 350" role="img" aria-label="Warstwy aplikacji">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#6b7684" />
+          </marker>
+        </defs>
+        <rect class="boundary" x="10" y="10" width="512" height="330" rx="8" />
+        <text class="m" x="22" y="29">Przeglądarka — Angular 22, bez backendu</text>
+
+        <rect class="box-accent" x="30" y="45" width="280" height="80" rx="6" />
+        <text class="t" x="44" y="65">Widoki (strony, OnPush)</text>
+        <text class="s" x="44" y="84">Modele · Arena · Zestawy</text>
+        <text class="s" x="44" y="99">Historia · Sędzia · Moje oceny</text>
+        <text class="s" x="44" y="114">Laboratorium · Podsumowanie</text>
+
+        <rect class="box" x="30" y="160" width="280" height="66" rx="6" />
+        <text class="t" x="44" y="180">Serwisy root — stan w sygnałach</text>
+        <text class="s" x="44" y="198">ArenaStore · SuiteRunner · JudgeRunner</text>
+        <text class="m" x="44" y="214">długie zadania trwają mimo zmiany widoku</text>
+
+        <rect class="box-soft" x="372" y="45" width="136" height="205" rx="6" />
+        <text class="t" x="384" y="65">Czyste funkcje</text>
+        <text class="m" x="384" y="80">cała logika, bez I/O</text>
+        <text class="c" x="384" y="101">ndjson · generation</text>
+        <text class="c" x="384" y="116">model-facts · math</text>
+        <text class="c" x="384" y="131">column-config</text>
+        <text class="c" x="384" y="146">transfer · scoring</text>
+        <text class="c" x="384" y="161">anonymize</text>
+        <text class="c" x="384" y="176">judge-prompt</text>
+        <text class="c" x="384" y="191">judge-validation</text>
+        <text class="c" x="384" y="206">agreement · summary</text>
+        <text class="c" x="384" y="221">bias-analysis</text>
+        <text class="c" x="384" y="236">run-stats …</text>
+
+        <rect class="box" x="30" y="262" width="130" height="62" rx="6" />
+        <text class="t" x="44" y="282">Database (idb)</text>
+        <text class="m" x="44" y="298">IndexedDB</text>
+        <text class="m" x="44" y="312">+ localStorage</text>
+
+        <rect class="box" x="180" y="262" width="130" height="62" rx="6" />
+        <text class="t" x="194" y="282">OllamaClient</text>
+        <text class="m" x="194" y="298">fetch + NDJSON</text>
+        <text class="m" x="194" y="312">AbortController</text>
+
+        <rect class="box-accent" x="556" y="262" width="112" height="62" rx="6" />
+        <text class="t" x="570" y="286">Ollama</text>
+        <text class="m" x="570" y="303">localhost:11434</text>
+
+        <path class="line" d="M170 125 V158" marker-end="url(#arrow)" />
+        <text class="m" x="178" y="146">inject()</text>
+        <path class="line" d="M310 85 H370" marker-end="url(#arrow)" />
+        <text class="m" x="314" y="79">computed()</text>
+        <path class="line" d="M310 193 H370" marker-end="url(#arrow)" />
+        <text class="m" x="316" y="187">wywołuje</text>
+        <path class="line" d="M95 226 V260" marker-end="url(#arrow)" />
+        <path class="line" d="M245 226 V260" marker-end="url(#arrow)" />
+        <path class="line" d="M310 293 H554" marker-end="url(#arrow)" />
+        <text class="m" x="330" y="286">proxy dev servera: /api → :11434</text>
+      </svg>
+      <figcaption>
+        Rys. 1. Warstwy. Strzałka = „używa”. Czyste funkcje nie znają Angulara ani sieci, więc da
+        się je testować bez przeglądarki i bez Ollamy.
+      </figcaption>
+    </figure>
+
+    <h3>Model danych</h3>
+    <figure>
+      <svg viewBox="0 0 680 250" role="img" aria-label="Model danych">
+        <defs>
+          <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#6b7684" />
+          </marker>
+        </defs>
+        <rect class="box" x="10" y="25" width="150" height="72" rx="6" />
+        <text class="t" x="22" y="45">Suite — zestaw</text>
+        <text class="m" x="22" y="62">prompty: tekst, system,</text>
+        <text class="m" x="22" y="76">wzorzec, kryteria sędziego</text>
+
+        <rect class="box" x="10" y="145" width="150" height="72" rx="6" />
+        <text class="t" x="22" y="165">ColumnConfig</text>
+        <text class="m" x="22" y="182">model + parametry</text>
+        <text class="m" x="22" y="196">(kolumny areny)</text>
+
+        <rect class="box-accent" x="232" y="68" width="178" height="110" rx="6" />
+        <text class="t" x="246" y="89">Run — przebieg</text>
+        <text class="m" x="246" y="107">kopie konfiguracji i promptów</text>
+        <text class="m" x="246" y="122">generations: prompt × konfig.</text>
+        <text class="m" x="246" y="137">treść, thinking, czasy klienta,</text>
+        <text class="m" x="246" y="152">ostatnia linia NDJSON</text>
+        <text class="m" x="246" y="167">(bez linii z tokenami)</text>
+
+        <rect class="box" x="480" y="10" width="186" height="72" rx="6" />
+        <text class="t" x="492" y="30">JudgeEvaluation</text>
+        <text class="m" x="492" y="47">sędzia, rubryka, orderSeed,</text>
+        <text class="m" x="492" y="61">verdicts: A/B → configId,</text>
+        <text class="m" x="492" y="75">wszystkie próby i żądanie</text>
+
+        <rect class="box" x="480" y="98" width="186" height="56" rx="6" />
+        <text class="t" x="492" y="118">HumanRating</text>
+        <text class="m" x="492" y="135">moje 1–10 na odpowiedź,</text>
+        <text class="m" x="492" y="148">etykiety widziane na ślepo</text>
+
+        <rect class="box" x="480" y="170" width="186" height="64" rx="6" />
+        <text class="t" x="492" y="190">LabExperiment</text>
+        <text class="m" x="492" y="207">rodzaj + evaluationIds</text>
+        <text class="m" x="492" y="221">(oceny z purpose: 'lab')</text>
+
+        <path class="line" d="M160 61 H195 V105 H230" marker-end="url(#arrow2)" />
+        <text class="m" x="166" y="52">kopia</text>
+        <path class="line" d="M160 181 H195 V141 H230" marker-end="url(#arrow2)" />
+        <text class="m" x="166" y="175">kopia</text>
+        <path class="line" d="M410 95 H445 V46 H478" marker-end="url(#arrow2)" />
+        <path class="line" d="M410 123 H478" marker-end="url(#arrow2)" />
+        <path class="line" d="M410 151 H445 V202 H478" marker-end="url(#arrow2)" />
+        <text class="m" x="417" y="117">1 : N</text>
+        <path class="line dashed" d="M666 190 H674 V58 H668" marker-end="url(#arrow2)" />
+      </svg>
+      <figcaption>
+        Rys. 2. Przebieg kopiuje zestaw i konfiguracje przy starcie, więc późniejsza edycja go nie zmienia. Jest jednostką oceny: sędzia, moje oceny i eksperymenty wskazują
+        <code>runId</code> (indeks w IndexedDB). Usunięcie przebiegu kasuje je w jednej transakcji;
+        eksport przebiegu zabiera je ze sobą. Przerywana strzałka: eksperyment to kilka zwykłych ocen
+        sędziego.
+      </figcaption>
+    </figure>
+
+    <h3>Strumień odpowiedzi</h3>
+    <figure>
+      <svg viewBox="0 0 680 92" role="img" aria-label="Przetwarzanie strumienia NDJSON">
+        <defs>
+          <marker id="arrow3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#6b7684" />
+          </marker>
+        </defs>
+        <g>
+          <rect class="box" x="2" y="10" width="98" height="54" rx="6" />
+          <text class="t" x="12" y="32">fetch</text>
+          <text class="m" x="12" y="50">bajty z sieci</text>
+          <rect class="box" x="116" y="10" width="98" height="54" rx="6" />
+          <text class="t" x="126" y="32">TextDecoder</text>
+          <text class="c" x="126" y="50">stream: true</text>
+          <rect class="box" x="230" y="10" width="98" height="54" rx="6" />
+          <text class="t" x="240" y="32">splitLines</text>
+          <text class="m" x="240" y="50">reszta czeka</text>
+          <rect class="box" x="344" y="10" width="98" height="54" rx="6" />
+          <text class="t" x="354" y="32">parseChatLine</text>
+          <text class="m" x="354" y="50">chunk · error</text>
+          <rect class="box" x="458" y="10" width="98" height="54" rx="6" />
+          <text class="t" x="468" y="32">applyEvent</text>
+          <text class="m" x="468" y="50">stan + metryki</text>
+          <rect class="box-accent" x="572" y="10" width="104" height="54" rx="6" />
+          <text class="t" x="582" y="32">signal()</text>
+          <text class="m" x="582" y="50">widok OnPush</text>
+        </g>
+        <path class="line" d="M100 37 H114" marker-end="url(#arrow3)" />
+        <path class="line" d="M214 37 H228" marker-end="url(#arrow3)" />
+        <path class="line" d="M328 37 H342" marker-end="url(#arrow3)" />
+        <path class="line" d="M442 37 H456" marker-end="url(#arrow3)" />
+        <path class="line" d="M556 37 H570" marker-end="url(#arrow3)" />
+        <text class="m" x="2" y="84">ndjson.ts</text>
+        <text class="m" x="344" y="84">ndjson.ts</text>
+        <text class="m" x="458" y="84">generation.ts</text>
+      </svg>
+      <figcaption>
+        Rys. 3. Ręczny parser NDJSON. Polska litera może przyjść w dwóch pakietach (stąd
+        <code>stream: true</code>), a linia — w kilku. Błąd w trakcie strumienia to linia
+        <code>{"error": …}</code> przy HTTP 200; strumień bez <code>done: true</code> jest „urwany”.
+        Czasy z serwera są w nanosekundach i są tylko w ostatniej linii.
+      </figcaption>
+    </figure>
+
+    <h3>Pętla sędziego</h3>
+    <figure>
+      <svg viewBox="0 0 680 172" role="img" aria-label="Pętla oceny sędziego z ponowieniami">
+        <defs>
+          <marker id="arrow4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#6b7684" />
+          </marker>
+        </defs>
+        <rect class="box" x="4" y="18" width="114" height="54" rx="6" />
+        <text class="t" x="14" y="40">planJudging</text>
+        <text class="m" x="14" y="57">kolejność z ziarna</text>
+        <rect class="box" x="140" y="18" width="114" height="54" rx="6" />
+        <text class="t" x="150" y="40">requestForUnit</text>
+        <text class="m" x="150" y="57">prompt + schemat</text>
+        <rect class="box" x="276" y="18" width="114" height="54" rx="6" />
+        <text class="t" x="286" y="40">streamChat</text>
+        <text class="m" x="286" y="57">format: JSON Schema</text>
+        <rect class="box" x="412" y="18" width="104" height="54" rx="6" />
+        <text class="t" x="422" y="40">parseVerdict</text>
+        <text class="m" x="422" y="57">walidacja</text>
+        <path class="box-soft" d="M582 17 L626 45 L582 73 L538 45 z" />
+        <text class="s" x="563" y="49">błędy?</text>
+
+        <rect class="box-accent" x="548" y="106" width="128" height="58" rx="6" />
+        <text class="t" x="558" y="126">toVerdictResult</text>
+        <text class="m" x="558" y="142">A/B → configId,</text>
+        <text class="m" x="558" y="156">zapis po werdykcie</text>
+
+        <rect class="box" x="276" y="106" width="150" height="58" rx="6" />
+        <text class="t" x="286" y="126">retryMessages</text>
+        <text class="m" x="286" y="142">echo złej odpowiedzi</text>
+        <text class="m" x="286" y="156">+ opis błędów po polsku</text>
+
+        <path class="line" d="M118 45 H138" marker-end="url(#arrow4)" />
+        <path class="line" d="M254 45 H274" marker-end="url(#arrow4)" />
+        <path class="line" d="M390 45 H410" marker-end="url(#arrow4)" />
+        <path class="line" d="M516 45 H536" marker-end="url(#arrow4)" />
+        <path class="line" d="M626 45 H660 V104" marker-end="url(#arrow4)" />
+        <text class="m" x="632" y="39">nie</text>
+        <path class="line" d="M582 73 V90 H400 V104" marker-end="url(#arrow4)" />
+        <text class="m" x="448" y="85">tak — maks. 3 próby</text>
+        <path class="line" d="M320 106 V74" marker-end="url(#arrow4)" />
+        <text class="m" x="4" y="122">Błąd HTTP i Stop</text>
+        <text class="m" x="4" y="136">nie są ponawiane.</text>
+      </svg>
+      <figcaption>
+        Rys. 4. Schemat w polu <code>format</code> wymusza kształt JSON-a (także kolejność pól:
+        uzasadnienie przed oceną), ale nie chroni przed ucięciem przez <code>num_predict</code> ani
+        przed ocenami sprzecznymi z treścią. Przy <code>temperature: 0</code> identyczne ponowienie
+        dałoby ten sam błąd, więc ponowienie dokleja do rozmowy złą odpowiedź i listę błędów.
+      </figcaption>
+    </figure>
+
+    <h3>Najważniejsze decyzje</h3>
+    <ul>
+      <li>
+        <strong>Przebieg jako jednostka oceny.</strong> Runda areny też zapisuje się jako przebieg
+        (z jednym promptem), więc sędzia, moje oceny i laboratorium mają jedno wejście.
+      </li>
+      <li>
+        <strong>Anonimizacja z ziarnem.</strong> Kolejność A/B/C losuje RNG z ziarnem zapisanym przy
+        ocenie — ocenę da się odtworzyć, a dwóch sędziów dostaje tę samą kolejność.
+      </li>
+      <li>
+        <strong>Kod liczy, sędzia ocenia.</strong> Średnią ważoną liczy kod; werdykt, w którym
+        zwycięzca nie ma najwyższej średniej, jest oznaczony jako niespójny.
+      </li>
+      <li>
+        <strong>Przebieg nie zapisuje linii z tokenami</strong> — tylko ich liczbę i ostatnią linię z
+        metrykami (16 odpowiedzi: 24 KB zamiast ok. 300 KB).
+      </li>
+      <li>
+        <strong>Eksperymenty to zwykłe oceny</strong> z <code>purpose: 'lab'</code>; wynik liczy czysta
+        funkcja z zapisanych ocen, więc nie ma osobnego stanu do synchronizacji.
+      </li>
+    </ul>
+
+    <h2>Pliki</h2>
+    <p>
+      Strony mają osobne <code>.ts</code>, <code>.html</code> i <code>.css</code> (zapisane niżej
+      jako <code>*-page.*</code>); małe komponenty mają szablon i style w pliku <code>.ts</code>.
+      Testy jednostkowe leżą obok testowanego pliku jako <code>*.spec.ts</code>.
+    </p>
+
+    <h3>Start i powłoka</h3>
+    <table>
+      <tbody>
+        <tr><td><code>src/main.ts</code></td><td>Uruchamia aplikację (<code>bootstrapApplication</code>).</td></tr>
+        <tr><td><code>app.ts</code>, <code>app.html</code></td><td>Powłoka: nawigacja, wskaźnik trwającego przebiegu i oceny sędziego, <code>router-outlet</code>.</td></tr>
+        <tr><td><code>app.config.ts</code></td><td>Router z <code>withComponentInputBinding()</code> — <code>?run=</code> trafia do <code>input()</code>.</td></tr>
+        <tr><td><code>app.routes.ts</code></td><td>Trasy ładowane leniwie (<code>loadComponent</code>).</td></tr>
+        <tr><td><code>src/styles.css</code></td><td>Zmienne motywu jasnego i ciemnego, kolory serii <code>--series-1..4</code>, wspólne style.</td></tr>
+        <tr><td><code>proxy.conf.json</code></td><td>Dev server przekazuje <code>/api</code> do Ollamy na porcie 11434.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>core/ — komunikacja z Ollamą i model domeny</h3>
+    <table>
+      <tbody>
+        <tr><td><code>ollama-api.ts</code></td><td>Typy REST API Ollamy; pola tylko „zaobserwowane” w 0.40.24 są opcjonalne.</td></tr>
+        <tr><td><code>ndjson.ts</code></td><td>Bajty → linie → zdarzenia: <code>readLines</code>, <code>splitLines</code>, <code>parseChatLine</code>.</td></tr>
+        <tr><td><code>ollama-client.ts</code></td><td>Serwis fetch: lista modeli, <code>/api/show</code>, <code>/api/ps</code>, wyładowanie, <code>streamChat</code> jako AsyncGenerator.</td></tr>
+        <tr><td><code>generation.ts</code></td><td>Reduktor stanu odpowiedzi, statystyki (ns → ms, tok/s, TTFT), <code>consumeStream</code>, <code>toResult</code> do zapisu.</td></tr>
+        <tr><td><code>model-facts.ts</code></td><td>Fakty o modelu: rozmiar, maks. kontekst, parametry Modelfile, udział GPU, dozwolone <code>think</code>.</td></tr>
+        <tr><td><code>column-config.ts</code></td><td>Konfiguracja kolumny, budowa żądania, porównanie ustawień, odczyt z <code>localStorage</code>.</td></tr>
+        <tr><td><code>domain.ts</code></td><td>Typy domeny: zestaw, przebieg, odpowiedź, ocena i werdykt sędziego, moja ocena, eksperyment.</td></tr>
+        <tr><td><code>db.ts</code></td><td>IndexedDB przez <code>idb</code>: migracja v1 → v2, kaskadowe usuwanie, import w jednej transakcji.</td></tr>
+        <tr><td><code>transfer.ts</code></td><td>Format pliku eksportu (v2) i walidacja importu z dokładną ścieżką błędnego pola.</td></tr>
+        <tr><td><code>math.ts</code></td><td>Średnia, odchylenie, Pearson, Spearman z remisami, RNG z ziarnem, tasowanie.</td></tr>
+        <tr><td><code>guards.ts</code></td><td><code>isRecord</code> — type guard zamiast <code>any</code>.</td></tr>
+        <tr><td><code>sample-suite.ts</code></td><td>Przykładowy zestaw: 8 promptów po polsku z wzorcami i kryteriami.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>shared/ — wspólne klocki</h3>
+    <table>
+      <tbody>
+        <tr><td><code>explain-box.ts</code></td><td>Zwijana ramka „Co tu widać?”.</td></tr>
+        <tr><td><code>format.ts</code></td><td>Liczby, czasy, daty i odmiana liczebników po polsku (<code>Intl</code>).</td></tr>
+        <tr><td><code>bar-chart.ts</code></td><td>Wykres słupkowy w CSS; przy każdym słupku etykieta i wartość, kolor idzie za konfiguracją.</td></tr>
+        <tr><td><code>scatter-chart.ts</code></td><td>Wykres punktowy w SVG z „okrągłymi” podziałkami osi.</td></tr>
+        <tr><td><code>import-button.ts</code></td><td>Import pliku JSON → walidacja → raport „dodano / zastąpiono”.</td></tr>
+        <tr><td><code>download.ts</code></td><td>Zapis JSON-a do pliku (Blob + link).</td></tr>
+        <tr><td><code>run-selection.ts</code></td><td>Wybór przebiegu przez <code>?run=</code>, wspólny dla Sędziego, Ocen, Laboratorium i Podsumowania.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Widoki</h3>
+    <table>
+      <tbody>
+        <tr><td><code>models/models-page.*</code></td><td>Modele: <code>/api/tags</code>, szczegóły <code>/api/show</code>, <code>/api/ps</code>, wyładowanie.</td></tr>
+        <tr><td><code>arena/arena-store.ts</code></td><td>Serwis root: kolumny, runda po kolei/równolegle, Stop, zapis rundy jako przebiegu.</td></tr>
+        <tr><td><code>arena/load-analysis.ts</code></td><td>Rozpoznaje ładowanie modelu: w pamięci, zimny start, przeładowanie.</td></tr>
+        <tr><td><code>arena/column-editor.ts</code></td><td>Edycja modelu, <code>think</code>, parametrów i system promptu kolumny.</td></tr>
+        <tr><td><code>arena/column-output.ts</code></td><td>Odpowiedź, thinking, statystyki i surowy NDJSON — na żywo i w historii.</td></tr>
+        <tr><td><code>arena/arena-page.*</code></td><td>Prompt, tryb, kolumny, wykresy porównawcze, ostrzeżenia o przeładowaniu.</td></tr>
+        <tr><td><code>suites/suite-runner.ts</code></td><td>Serwis root: przebieg zestawu, zapis po każdej odpowiedzi, siatka postępu.</td></tr>
+        <tr><td><code>suites/suite-editor.ts</code></td><td>Edycja zestawu na kopii roboczej (<code>linkedSignal</code>).</td></tr>
+        <tr><td><code>suites/suite-run-panel.ts</code></td><td>Wybór konfiguracji i trybu, start/stop, postęp na żywo.</td></tr>
+        <tr><td><code>suites/suites-page.*</code></td><td>Lista zestawów, import i eksport, przykładowy zestaw.</td></tr>
+        <tr><td><code>history/history-page.*</code></td><td>Lista przebiegów, wybór dwóch do porównania, eksport, import.</td></tr>
+        <tr><td><code>history/run-page.*</code></td><td>Przebieg: sumy konfiguracji, odpowiedzi prompt po prompcie, przejście do oceny.</td></tr>
+        <tr><td><code>history/compare-page.*</code></td><td>Porównanie dwóch przebiegów: identyczne odpowiedzi, różnice szybkości.</td></tr>
+        <tr><td><code>history/run-stats.ts</code></td><td>Sumy na konfigurację: Σ tokenów / Σ czasu, TTFT, ładowania.</td></tr>
+        <tr><td><code>history/run-compare.ts</code></td><td>Dopasowanie promptów po treści i konfiguracji po ustawieniach.</td></tr>
+        <tr><td><code>history/run-totals.ts</code>, <code>run-answers.ts</code>, <code>prompt-picker.ts</code></td><td>Tabela sum, odpowiedzi obok siebie, wybór promptu.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>judge/ — sędzia</h3>
+    <table>
+      <tbody>
+        <tr><td><code>rubric.ts</code></td><td>Kryteria domyślne z wagami, klucze ASCII, problemy rubryki, średnia ważona.</td></tr>
+        <tr><td><code>anonymize.ts</code></td><td>Plan oceny: jednostki (prompt × konfiguracje), kolejność A/B/C z ziarna, odwrócenie.</td></tr>
+        <tr><td><code>judge-prompt.ts</code></td><td>JSON Schema werdyktu, prompt systemowy i użytkownika, żądanie, wiadomości ponowienia.</td></tr>
+        <tr><td><code>judge-validation.ts</code></td><td>Walidacja werdyktu z błędami pisanymi do modelu; etykiety → konfiguracje.</td></tr>
+        <tr><td><code>judge-setup.ts</code></td><td>Ustawienia sędziego, ostrzeżenia (mały sędzia, ta sama rodzina, kontekst), nowa ocena.</td></tr>
+        <tr><td><code>scoring.ts</code></td><td>Sumy sędziego na konfigurację, postęp oceny, niespójne werdykty.</td></tr>
+        <tr><td><code>judge-runner.ts</code></td><td><code>runVerdict</code> z ponowieniami + serwis root z kolejką ocen.</td></tr>
+        <tr><td><code>judge-page.*</code></td><td>Wybór przebiegu i modelu, parametry, rubryka, podgląd promptu, start, lista ocen.</td></tr>
+        <tr><td><code>rubric-editor.ts</code>, <code>evaluation-view.ts</code>, <code>verdict-card.ts</code></td><td>Edytor rubryki, wynik oceny, karta werdyktu z surowymi próbami.</td></tr>
+        <tr><td><code>judge-fixtures.testing.ts</code></td><td>Dane testowe wspólne dla specyfikacji (poza kompilacją aplikacji).</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Oceny, laboratorium, podsumowanie, e2e</h3>
+    <table>
+      <tbody>
+        <tr><td><code>ratings/agreement.ts</code></td><td>Mój zwycięzca, ocena sędziego na odpowiedź, zgodność, Spearman, rozbieżności.</td></tr>
+        <tr><td><code>ratings/ratings-page.*</code></td><td>Ocena na ślepo 1–10, odsłonięcie modeli po zapisie, zgodność z sędzią.</td></tr>
+        <tr><td><code>lab/bias-analysis.ts</code></td><td>Bias pozycji, długości, stabilność i własna rodzina — czyste funkcje na zapisanych ocenach.</td></tr>
+        <tr><td><code>lab/lab-results.ts</code></td><td>Widoki wyników czterech eksperymentów (kafelki, wykresy, tabele).</td></tr>
+        <tr><td><code>lab/lab-page.*</code></td><td>Uruchamianie eksperymentów, wybór i usuwanie wyników.</td></tr>
+        <tr><td><code>summary/summary.ts</code></td><td>Łączy ocenę sędziego, moje oceny i szybkość na konfigurację.</td></tr>
+        <tr><td><code>summary/summary-page.*</code></td><td>Tabela i osobny wykres na każdą miarę.</td></tr>
+        <tr><td><code>e2e/ollama-mock.ts</code></td><td>Atrapa <code>/api/tags</code>, <code>/show</code>, <code>/ps</code>, <code>/chat</code> przez <code>page.route</code>, łącznie z atrapą sędziego.</td></tr>
+        <tr><td><code>e2e/*.spec.ts</code></td><td>Modele i Arena, pełny przepływ oceny, import i eksport.</td></tr>
+        <tr><td><code>playwright.config.ts</code></td><td>Dev server na porcie 4311, zainstalowany Chrome, język pl-PL.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Testy — co i dlaczego</h2>
+    <figure>
+      <svg viewBox="0 0 680 168" role="img" aria-label="Piramida testów">
+        <rect class="box-accent" x="230" y="8" width="220" height="44" rx="5" />
+        <text class="t" x="340" y="27" text-anchor="middle">E2E w Chrome — 5</text>
+        <text class="m" x="340" y="43" text-anchor="middle">Ollama zamockowana przez page.route</text>
+        <rect class="box" x="130" y="60" width="420" height="44" rx="5" />
+        <text class="t" x="340" y="79" text-anchor="middle">Serwisy z atrapami — 36</text>
+        <text class="m" x="340" y="95" text-anchor="middle">fetch, OllamaClient, fake-indexeddb · arena, zestaw, sędzia, baza</text>
+        <rect class="box-soft" x="30" y="112" width="620" height="44" rx="5" />
+        <text class="t" x="340" y="131" text-anchor="middle">Czyste funkcje — 130</text>
+        <text class="m" x="340" y="147" text-anchor="middle">NDJSON, statystyki, walidacja, sędzia, statystyka zgodności i biasów, format pliku</text>
+      </svg>
+      <figcaption>
+        Rys. 5. 171 testów: 166 jednostkowych (Vitest, jsdom) w 22 plikach i 5 end-to-end
+        (Playwright). Większość logiki to czyste funkcje, więc większość testów jest szybka i
+        deterministyczna — cały zestaw jednostkowy trwa kilka sekund.
+      </figcaption>
+    </figure>
+
+    <h3>Czyste funkcje: większość testów</h3>
+    <p>
+      Logika nie zależy od Angulara, czasu ani sieci — zegar, ziarno RNG i dane wchodzą jako
+      argumenty. Dzięki temu test podaje wejście i sprawdza wynik bez atrap. Testy kodują przede
+      wszystkim <strong>zachowania Ollamy zmierzone na działającym serwerze</strong>, które łatwo
+      zepsuć niechcący:
+    </p>
+    <ul>
+      <li>czasy w nanosekundach i metryki tylko w ostatniej linii; strumień bez <code>done: true</code> = urwany;</li>
+      <li>błąd jako linia <code>{"error": …}</code> przy HTTP 200; polska litera rozcięta między pakietami;</li>
+      <li><code>thinking.values: [false]</code> u llama3.2 oznacza brak thinkingu; <code>temperature: 0</code> to wartość, a nie „brak”;</li>
+      <li>dwa równoległe żądania przy zimnym starcie mają prawie to samo <code>load_duration</code> (2257 i 2261 ms) — to nie przeładowanie.</li>
+    </ul>
+    <p>
+      Druga grupa pilnuje <strong>poprawności miar</strong>: szybkość to Σ tokenów / Σ czasu, a nie
+      średnia z tok/s; Spearman z rangami przy remisach; odchylenie z n−1; korelacja „niezdefiniowana”
+      zamiast liczby, gdy nie ma sensu. Trzecia — <strong>sędziego</strong>: kolejność z ziarna jest
+      powtarzalna, uzasadnienie stoi przed oceną, ucięty JSON dostaje zrozumiały opis, etykiety
+      wracają do właściwych konfiguracji.
+    </p>
+
+    <h3>Serwisy z atrapami</h3>
+    <p>
+      Serwisy root sterują kolejnością, przerywaniem i zapisem — tego nie da się sprawdzić na samych
+      funkcjach. <code>OllamaClient</code> jest podmieniany przez <code>{ provide, useValue }</code>,
+      <code>fetch</code> przez <code>vi.stubGlobal</code>, IndexedDB przez <code>fake-indexeddb</code>
+      (świeża baza na test). Sprawdzamy m.in.: tryb po kolei vs równolegle, Stop zatrzymuje
+      oczekującą kolumnę bez wysyłania żądania, błąd jednej kolumny nie psuje pozostałych, przebieg
+      zapisuje się po każdej odpowiedzi, ponowienie sędziego dokleja opis błędu, a błąd HTTP i Stop
+      nie są ponawiane, migracja bazy z v1 nie gubi przebiegów, usunięcie przebiegu kasuje jego oceny.
+    </p>
+
+    <h3>E2E: czy całość jest dobrze połączona</h3>
+    <p>
+      Pięć testów w prawdziwym Chrome sprawdza to, czego testy jednostkowe nie widzą: routing i
+      parametry w adresie, sygnały i <code>resource</code>, strumień przez prawdziwy
+      <code>fetch</code>, IndexedDB, pobieranie pliku. Ollama jest zamockowana na granicy sieci,
+      bo prawdziwa jest wolna, niedeterministyczna i wymaga GPU. Atrapa sędziego ocenia odpowiedź po
+      treści (gemma 9, reszta 5), niezależnie od pozycji A/B — więc gdy podsumowanie pokazuje gemmę
+      z 9,0 i 100% wygranych, test potwierdza, że anonimizacja i powrót etykiet działają od początku
+      do końca. Ten sam test wymusza zepsuty pierwszy werdykt i sprawdza treść ponowienia.
+    </p>
+
+    <h3>Czego świadomie nie testujemy</h3>
+    <ul>
+      <li>
+        <strong>Prawdziwej Ollamy w testach automatycznych.</strong> Jej zachowania sprawdzono ręcznie
+        na serwerze 0.40.24 i zapisano w <code>CLAUDE.md</code>; testy utrwalają te ustalenia na atrapach.
+      </li>
+      <li>
+        <strong>Wyglądu.</strong> Zrzuty ekranu jako testy są kruche; wygląd sprawdzano w przeglądarce.
+      </li>
+      <li>
+        <strong>Szablonów w testach jednostkowych.</strong> Szablony nie mają logiki — to, co liczą,
+        jest w <code>computed</code> i czystych funkcjach, a połączenie z DOM sprawdzają testy e2e.
+      </li>
+    </ul>
+
+    <div class="callout">
+      <strong>Uruchamianie.</strong> <code>npm start</code> — aplikacja na
+      <code>localhost:4200</code> · <code>npx ng test --watch=false</code> — testy jednostkowe ·
+      <code>npm run e2e</code> — testy e2e (własny dev server na 4311, Ollama niepotrzebna) ·
+      <code>npx ng build</code> — build bez błędów i ostrzeżeń. Konwencje: <code>CLAUDE.md</code>,
+      eksperymenty do zrobienia: <code>README.md</code>.
+    </div>
+  </body>
+</html>

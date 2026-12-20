@@ -81,6 +81,7 @@ src/app/
   lab/       bias-analysis.ts (positionBias, lengthBias, stability, familyBias — czyste funkcje na zapisanych
              ocenach), lab-results.ts (widoki wyników), lab-page.* (/lab?run=: uruchamianie eksperymentów)
   summary/   summary.ts (summarize: sędzia + moje oceny + szybkość na konfigurację), summary-page.*
+docs/        architektura.html → architektura.pdf (node docs/render-pdf.mjs); aktualizuj po zmianach struktury
 e2e/         ollama-mock.ts (atrapa /api/tags, /show, /ps, /chat przez page.route), *.spec.ts (Playwright)
 ```
 
