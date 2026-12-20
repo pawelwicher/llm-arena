@@ -80,11 +80,17 @@ export class RunPage {
     };
   });
 
-  protected exportRun(): void {
+  /** Razem z ocenami sędziego, moimi ocenami i eksperymentami tego przebiegu. */
+  protected async exportRun(): Promise<void> {
     const run = this.run();
     if (!run) return;
-    const now = new Date().toISOString();
-    downloadJson(exportFileName('przebieg', now), buildExport({ runs: [run] }, now));
+    try {
+      const data = await this.db.listRunData([run.id]);
+      const now = new Date().toISOString();
+      downloadJson(exportFileName('przebieg', now), buildExport({ runs: [run], ...data }, now));
+    } catch (error) {
+      this.actionError.set(`Eksport nie powiódł się: ${errorMessage(error)}`);
+    }
   }
 
   protected async remove(): Promise<void> {

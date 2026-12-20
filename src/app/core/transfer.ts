@@ -1,10 +1,27 @@
 import { OPTION_KEYS, parseColumn } from './column-config';
-import { Generation, Run, RunMode, Suite, SuitePrompt } from './domain';
+import {
+  Criterion,
+  EXPERIMENT_KINDS,
+  Generation,
+  HumanRating,
+  JudgeAttempt,
+  JudgeEvaluation,
+  JudgeSettings,
+  JudgeVerdict,
+  LabExperiment,
+  Run,
+  RunMode,
+  Suite,
+  SuitePrompt,
+  VerdictResult,
+  VerdictStatus,
+} from './domain';
 import { GENERATION_STATUSES } from './generation';
 import { isRecord } from './guards';
 import { ChatChunk, ChatMessage, ChatOptions, ChatRequest, ThinkValue } from './ollama-api';
 
-export const EXPORT_VERSION = 1;
+/** Wersja 2 dodała oceny sędziego, moje oceny i eksperymenty; plik w wersji 1 wczytuje się dalej. */
+export const EXPORT_VERSION = 2;
 
 /** Jeden format pliku dla zestawów i przebiegów — import przyjmuje każdy plik eksportu. */
 export interface ExportFile {
@@ -13,6 +30,17 @@ export interface ExportFile {
   exportedAt: string;
   suites: Suite[];
   runs: Run[];
+  /** Oceny, moje oceny i eksperymenty jadą razem ze swoim przebiegiem. */
+  evaluations: JudgeEvaluation[];
+  ratings: HumanRating[];
+  experiments: LabExperiment[];
+}
+
+/** Ocena sędziego, moje oceny i eksperymenty przebiegów — dołączane do eksportu przebiegu. */
+export interface RunData {
+  evaluations: JudgeEvaluation[];
+  ratings: HumanRating[];
+  experiments: LabExperiment[];
 }
 
 export interface ImportCount {
@@ -23,12 +51,15 @@ export interface ImportCount {
 export interface ImportReport {
   suites: ImportCount;
   runs: ImportCount;
+  evaluations: ImportCount;
+  ratings: ImportCount;
+  experiments: ImportCount;
 }
 
 export type ParseResult = { ok: true; data: ExportFile } | { ok: false; error: string };
 
 export function buildExport(
-  content: { suites?: Suite[]; runs?: Run[] },
+  content: { suites?: Suite[]; runs?: Run[] } & Partial<RunData>,
   exportedAt: string,
 ): ExportFile {
   return {
@@ -37,6 +68,9 @@ export function buildExport(
     exportedAt,
     suites: content.suites ?? [],
     runs: content.runs ?? [],
+    evaluations: content.evaluations ?? [],
+    ratings: content.ratings ?? [],
+    experiments: content.experiments ?? [],
   };
 }
 
@@ -47,10 +81,20 @@ export function exportFileName(
   return `werdykt-${kind}-${date.slice(0, 10)}.json`;
 }
 
+/** Zestawy i przebiegi zawsze; oceny tylko wtedy, gdy były w pliku. */
 export function describeImport(report: ImportReport): string {
   const part = (label: string, count: ImportCount) =>
     `${label}: dodano ${count.added}, zastąpiono ${count.replaced}`;
-  return `${part('Zestawy', report.suites)} · ${part('Przebiegi', report.runs)}.`;
+  const optionalParts = (
+    [
+      ['Oceny sędziego', report.evaluations],
+      ['Moje oceny', report.ratings],
+      ['Eksperymenty', report.experiments],
+    ] as const
+  )
+    .filter(([, count]) => count.added + count.replaced > 0)
+    .map(([label, count]) => part(label, count));
+  return `${[part('Zestawy', report.suites), part('Przebiegi', report.runs), ...optionalParts].join(' · ')}.`;
 }
 
 export function parseExport(value: unknown): ParseResult {
@@ -63,6 +107,10 @@ export function parseExport(value: unknown): ParseResult {
     if (version > EXPORT_VERSION) {
       return { ok: false, error: `Plik ma nowszą wersję formatu (${version}) niż aplikacja.` };
     }
+    const runs = asArray(file['runs'] ?? [], 'runs').map((r, i) => parseRun(r, `runs[${i}]`));
+    const evaluations = asArray(file['evaluations'] ?? [], 'evaluations').map((e, i) =>
+      parseEvaluation(e, `evaluations[${i}]`, runs),
+    );
     return {
       ok: true,
       data: {
@@ -72,7 +120,14 @@ export function parseExport(value: unknown): ParseResult {
         suites: asArray(file['suites'] ?? [], 'suites').map((s, i) =>
           parseSuite(s, `suites[${i}]`),
         ),
-        runs: asArray(file['runs'] ?? [], 'runs').map((r, i) => parseRun(r, `runs[${i}]`)),
+        runs,
+        evaluations,
+        ratings: asArray(file['ratings'] ?? [], 'ratings').map((r, i) =>
+          parseRating(r, `ratings[${i}]`, runs),
+        ),
+        experiments: asArray(file['experiments'] ?? [], 'experiments').map((x, i) =>
+          parseExperiment(x, `experiments[${i}]`, runs, evaluations),
+        ),
       },
     };
   } catch (error) {
@@ -113,6 +168,28 @@ function optional<T>(
 
 function asOneOf<T extends string>(value: unknown, allowed: readonly T[], path: string): T {
   return allowed.find((option) => option === value) ?? fail(path, allowed.join(' | '));
+}
+
+function asBoolean(value: unknown, path: string): boolean {
+  return typeof value === 'boolean' ? value : fail(path, 'true albo false');
+}
+
+function asStringArray(value: unknown, path: string): string[] {
+  return asArray(value, path).map((item, i) => asString(item, `${path}[${i}]`));
+}
+
+function asStringRecord(value: unknown, path: string): Record<string, string> {
+  const record = asRecord(value, path);
+  return Object.fromEntries(
+    Object.entries(record).map(([key, item]) => [key, asString(item, `${path}.${key}`)]),
+  );
+}
+
+function asNumberRecord(value: unknown, path: string): Record<string, number> {
+  const record = asRecord(value, path);
+  return Object.fromEntries(
+    Object.entries(record).map(([key, item]) => [key, asNumber(item, `${path}.${key}`)]),
+  );
 }
 
 function asThink(value: unknown, path: string): ThinkValue {
@@ -213,20 +290,32 @@ function parseRequest(value: unknown, path: string): ChatRequest {
       content: asString(message['content'], `${path}.messages[${i}].content`),
     };
   });
-  const options = optional(request['options'], `${path}.options`, asRecord);
-  const parsedOptions: ChatOptions = {};
-  for (const key of OPTION_KEYS) {
-    const option = optional(options?.[key], `${path}.options.${key}`, asNumber);
-    if (option !== undefined) parsedOptions[key] = option;
-  }
+  const options = optional(request['options'], `${path}.options`, parseOptions);
+  const format = optional(request['format'], `${path}.format`, asFormat);
   return {
     model: asString(request['model'], `${path}.model`),
     messages,
     ...(request['think'] === undefined
       ? {}
       : { think: asThink(request['think'], `${path}.think`) }),
-    ...(options ? { options: parsedOptions } : {}),
+    ...(format === undefined ? {} : { format }),
+    ...(options ? { options } : {}),
   };
+}
+
+function parseOptions(value: unknown, path: string): ChatOptions {
+  const options = asRecord(value, path);
+  const parsed: ChatOptions = {};
+  for (const key of OPTION_KEYS) {
+    const option = optional(options[key], `${path}.${key}`, asNumber);
+    if (option !== undefined) parsed[key] = option;
+  }
+  return parsed;
+}
+
+/** "json" albo JSON Schema sędziego — schematu nie sprawdzamy głębiej, to dane do podglądu. */
+function asFormat(value: unknown, path: string): 'json' | Record<string, unknown> {
+  return value === 'json' ? value : asRecord(value, path);
 }
 
 const CHUNK_NUMBERS = [
@@ -258,4 +347,148 @@ function parseFinalChunk(value: unknown, path: string): ChatChunk {
     if (number !== undefined) parsed[key] = number;
   }
   return parsed;
+}
+
+function findRun(runs: readonly Run[], runId: string, path: string): Run {
+  return runs.find((r) => r.id === runId) ?? fail(`${path}.runId`, 'id przebiegu z tego pliku');
+}
+
+const PURPOSES: readonly JudgeEvaluation['purpose'][] = ['main', 'lab'];
+const JUDGE_MODES: readonly JudgeEvaluation['mode'][] = ['listwise', 'pairwise'];
+
+function parseEvaluation(value: unknown, path: string, runs: readonly Run[]): JudgeEvaluation {
+  const evaluation = asRecord(value, path);
+  const run = findRun(runs, asString(evaluation['runId'], `${path}.runId`), path);
+  return {
+    id: asString(evaluation['id'], `${path}.id`),
+    runId: run.id,
+    createdAt: asString(evaluation['createdAt'], `${path}.createdAt`),
+    purpose: asOneOf(evaluation['purpose'], PURPOSES, `${path}.purpose`),
+    experimentId: optional(evaluation['experimentId'], `${path}.experimentId`, asString),
+    variant: optional(evaluation['variant'], `${path}.variant`, asString),
+    judge: parseJudgeSettings(evaluation['judge'], `${path}.judge`),
+    families: asStringRecord(evaluation['families'], `${path}.families`),
+    criteria: asArray(evaluation['criteria'], `${path}.criteria`).map((c, i) =>
+      parseCriterion(c, `${path}.criteria[${i}]`),
+    ),
+    mode: asOneOf(evaluation['mode'], JUDGE_MODES, `${path}.mode`),
+    orderSeed: asNumber(evaluation['orderSeed'], `${path}.orderSeed`),
+    reversed: asBoolean(evaluation['reversed'], `${path}.reversed`),
+    planned: asNumber(evaluation['planned'], `${path}.planned`),
+    verdicts: asArray(evaluation['verdicts'], `${path}.verdicts`).map((v, i) =>
+      parseVerdict(v, `${path}.verdicts[${i}]`, run),
+    ),
+  };
+}
+
+function parseJudgeSettings(value: unknown, path: string): JudgeSettings {
+  const judge = asRecord(value, path);
+  return {
+    model: asString(judge['model'], `${path}.model`),
+    family: asString(judge['family'], `${path}.family`),
+    parameterSize: asString(judge['parameterSize'], `${path}.parameterSize`),
+    ...(judge['think'] === undefined ? {} : { think: asThink(judge['think'], `${path}.think`) }),
+    options: parseOptions(judge['options'], `${path}.options`),
+  };
+}
+
+function parseCriterion(value: unknown, path: string): Criterion {
+  const criterion = asRecord(value, path);
+  return {
+    id: asString(criterion['id'], `${path}.id`),
+    name: asString(criterion['name'], `${path}.name`),
+    description: asString(criterion['description'], `${path}.description`),
+    weight: asNumber(criterion['weight'], `${path}.weight`),
+  };
+}
+
+const VERDICT_STATUSES: readonly VerdictStatus[] = ['ok', 'failed', 'stopped'];
+
+function parseVerdict(value: unknown, path: string, run: Run): JudgeVerdict {
+  const verdict = asRecord(value, path);
+  const promptId = asString(verdict['promptId'], `${path}.promptId`);
+  if (!run.prompts.some((p) => p.id === promptId)) {
+    fail(`${path}.promptId`, 'id promptu z ocenianego przebiegu');
+  }
+  const configIds = asStringArray(verdict['configIds'], `${path}.configIds`);
+  configIds.forEach((id, i) => {
+    if (!run.configs.some((c) => c.id === id)) {
+      fail(`${path}.configIds[${i}]`, 'id konfiguracji z ocenianego przebiegu');
+    }
+  });
+  return {
+    promptId,
+    configIds,
+    labels: asStringRecord(verdict['labels'], `${path}.labels`),
+    request: parseRequest(verdict['request'], `${path}.request`),
+    attempts: asArray(verdict['attempts'], `${path}.attempts`).map((a, i) =>
+      parseAttempt(a, `${path}.attempts[${i}]`),
+    ),
+    status: asOneOf(verdict['status'], VERDICT_STATUSES, `${path}.status`),
+    result: optional(verdict['result'], `${path}.result`, parseVerdictResult),
+    error: optional(verdict['error'], `${path}.error`, asString),
+  };
+}
+
+function parseAttempt(value: unknown, path: string): JudgeAttempt {
+  const attempt = asRecord(value, path);
+  return {
+    content: asString(attempt['content'], `${path}.content`),
+    thinking: asString(attempt['thinking'], `${path}.thinking`),
+    final: optional(attempt['final'], `${path}.final`, parseFinalChunk),
+    error: optional(attempt['error'], `${path}.error`, asString),
+  };
+}
+
+function parseVerdictResult(value: unknown, path: string): VerdictResult {
+  const result = asRecord(value, path);
+  const scores = asRecord(result['scores'], `${path}.scores`);
+  return {
+    comments: asStringRecord(result['comments'], `${path}.comments`),
+    scores: Object.fromEntries(
+      Object.entries(scores).map(([id, s]) => [id, asNumberRecord(s, `${path}.scores.${id}`)]),
+    ),
+    comparison: asString(result['comparison'], `${path}.comparison`),
+    winner: asString(result['winner'], `${path}.winner`),
+  };
+}
+
+function parseRating(value: unknown, path: string, runs: readonly Run[]): HumanRating {
+  const rating = asRecord(value, path);
+  const run = findRun(runs, asString(rating['runId'], `${path}.runId`), path);
+  const promptId = asString(rating['promptId'], `${path}.promptId`);
+  if (!run.prompts.some((p) => p.id === promptId)) {
+    fail(`${path}.promptId`, 'id promptu z ocenianego przebiegu');
+  }
+  return {
+    id: asString(rating['id'], `${path}.id`),
+    runId: run.id,
+    promptId,
+    labels: asStringRecord(rating['labels'], `${path}.labels`),
+    scores: asNumberRecord(rating['scores'], `${path}.scores`),
+    ratedAt: asString(rating['ratedAt'], `${path}.ratedAt`),
+  };
+}
+
+function parseExperiment(
+  value: unknown,
+  path: string,
+  runs: readonly Run[],
+  evaluations: readonly JudgeEvaluation[],
+): LabExperiment {
+  const experiment = asRecord(value, path);
+  const run = findRun(runs, asString(experiment['runId'], `${path}.runId`), path);
+  const evaluationIds = asStringArray(experiment['evaluationIds'], `${path}.evaluationIds`);
+  evaluationIds.forEach((id, i) => {
+    if (!evaluations.some((e) => e.id === id)) {
+      fail(`${path}.evaluationIds[${i}]`, 'id oceny sędziego z tego pliku');
+    }
+  });
+  return {
+    id: asString(experiment['id'], `${path}.id`),
+    kind: asOneOf(experiment['kind'], EXPERIMENT_KINDS, `${path}.kind`),
+    runId: run.id,
+    createdAt: asString(experiment['createdAt'], `${path}.createdAt`),
+    evaluationIds,
+  };
 }

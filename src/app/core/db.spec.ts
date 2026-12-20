@@ -80,11 +80,20 @@ describe('Database', () => {
         {
           suites: [suite(SAMPLE_SUITE_ID, 'Nowa nazwa'), suite('s2', 'Drugi')],
           runs: [{ ...run('r1', '2026-12-01T10:00:00.000Z'), name: 'po imporcie' }],
+          evaluations: [evaluation('e1', 'r1')],
         },
         '2026-12-20T12:00:00.000Z',
       ),
     );
-    expect(report).toEqual({ suites: { added: 1, replaced: 1 }, runs: { added: 0, replaced: 1 } });
+    const none = { added: 0, replaced: 0 };
+    expect(report).toEqual({
+      suites: { added: 1, replaced: 1 },
+      runs: { added: 0, replaced: 1 },
+      evaluations: { added: 1, replaced: 0 },
+      ratings: none,
+      experiments: none,
+    });
+    expect((await db.listRunData(['r1'])).evaluations.map((e) => e.id)).toEqual(['e1']);
     expect((await db.getSuite(SAMPLE_SUITE_ID))?.name).toBe('Nowa nazwa');
     expect((await db.getRun('r1'))?.name).toBe('po imporcie');
   });

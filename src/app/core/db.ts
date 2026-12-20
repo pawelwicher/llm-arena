@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { DBSchema, IDBPDatabase, openDB } from 'idb';
 import { HumanRating, JudgeEvaluation, LabExperiment, Run, Suite } from './domain';
 import { createSampleSuite } from './sample-suite';
-import { ExportFile, ImportCount, ImportReport } from './transfer';
+import { ExportFile, ImportCount, ImportReport, RunData } from './transfer';
 
 interface WerdyktSchema extends DBSchema {
   suites: { key: string; value: Suite };
@@ -109,20 +109,39 @@ export class Database {
 
   /** Rekord o istniejącym id zastępuje poprzedni. Całość w jednej transakcji: wszystko albo nic. */
   async importData(data: ExportFile): Promise<ImportReport> {
-    const tx = (await this.open()).transaction(['suites', 'runs'], 'readwrite');
-    const suites = tx.objectStore('suites');
-    const runs = tx.objectStore('runs');
-    const report: ImportReport = { suites: newCount(), runs: newCount() };
-    for (const suite of data.suites) {
-      count(report.suites, await suites.getKey(suite.id));
-      await suites.put(suite);
-    }
-    for (const run of data.runs) {
-      count(report.runs, await runs.getKey(run.id));
-      await runs.put(run);
-    }
+    const stores = ['suites', 'runs', 'evaluations', 'ratings', 'experiments'] as const;
+    const tx = (await this.open()).transaction(stores, 'readwrite');
+    const report: ImportReport = {
+      suites: newCount(),
+      runs: newCount(),
+      evaluations: newCount(),
+      ratings: newCount(),
+      experiments: newCount(),
+    };
+    // Wszystkie magazyny mają klucz `id`, więc jedna pętla obsłuży każdy z nich.
+    const putAll = async <S extends (typeof stores)[number]>(
+      store: S,
+      records: readonly WerdyktSchema[S]['value'][],
+    ) => {
+      for (const record of records) {
+        count(report[store], await tx.objectStore(store).getKey(record.id));
+        await tx.objectStore(store).put(record);
+      }
+    };
+    for (const store of stores) await putAll(store, data[store]);
     await tx.done;
     return report;
+  }
+
+  /** Wszystko, co zależy od przebiegów — do eksportu razem z nimi. */
+  async listRunData(runIds: readonly string[]): Promise<RunData> {
+    const data: RunData = { evaluations: [], ratings: [], experiments: [] };
+    for (const runId of runIds) {
+      data.evaluations.push(...(await this.listEvaluations(runId)));
+      data.ratings.push(...(await this.listRatings(runId)));
+      data.experiments.push(...(await this.listExperiments(runId)));
+    }
+    return data;
   }
 
   private open(): Promise<IDBPDatabase<WerdyktSchema>> {

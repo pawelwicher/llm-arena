@@ -3,17 +3,15 @@
 <app-explain-box>
   <p>
     Przebieg zapisuje kopię konfiguracji i promptów z chwili uruchomienia, więc późniejsza edycja
-    zestawu albo kolumn areny go nie zmienia.
-  </p>
-  <p>
-    Zapisujemy treść odpowiedzi, thinking, czasy zmierzone w przeglądarce i ostatnią linię
-    strumienia z metrykami serwera. Linie z pojedynczymi tokenami pomijamy — jedna odpowiedź z
-    thinkingiem to ich około tysiąca, więc przebieg ważyłby megabajty.
+    zestawu albo kolumn areny go nie zmienia. Zapisujemy treść odpowiedzi, thinking, czasy zmierzone
+    w przeglądarce i ostatnią linię strumienia z metrykami serwera — linie z pojedynczymi tokenami
+    pomijamy, bo przy thinkingu przebieg ważyłby megabajty.
   </p>
   <p>
     Zaznacz dwa przebiegi, żeby je porównać — np. tę samą konfigurację uruchomioną dwa razy, żeby
-    sprawdzić, czy odpowiedzi się powtarzają. Import zastępuje rekordy o tym samym id, więc ponowny
-    import tego samego pliku niczego nie dubluje.
+    sprawdzić, czy odpowiedzi się powtarzają. Eksport przebiegu zabiera jego oceny sędziego, twoje
+    oceny i eksperymenty. Import zastępuje rekordy o tym samym id, więc ponowny import tego samego
+    pliku niczego nie dubluje.
   </p>
 </app-explain-box>
 

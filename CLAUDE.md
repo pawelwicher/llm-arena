@@ -9,6 +9,8 @@ Użytkownik pisze po polsku; odpowiadaj po polsku.
 - `npm start` — dev server na http://localhost:4200, proxy `/api` → `http://localhost:11434` (`proxy.conf.json`).
 - `npx ng build` — musi przejść bez błędów i ostrzeżeń.
 - `npx ng test --watch=false` — Vitest (jsdom).
+- `npm run e2e` — Playwright: własny dev server na porcie 4311 (4200 zostaje do pracy), zainstalowany Chrome
+  (`channel: 'chrome'`, bez pobierania przeglądarek), Ollama zamockowana.
 - `npx prettier --write "src/**/*.{ts,html,css}"` — formatowanie (`.prettierrc`).
 - Edycja `.ts` przy działającym `npm start` przeładowuje stronę i przerywa trwające generowanie lub ocenę
   (ich stan jest w pamięci serwisów). Nie edytuj `src/`, gdy w przeglądarce coś trwa.
@@ -55,7 +57,8 @@ src/app/
              db.ts           serwis IndexedDB (idb), otwierany leniwie; v1 wgrywa przykładowy zestaw, v2 dodaje
                              evaluations/ratings/experiments (indeks runId); usunięcie przebiegu kasuje jego oceny
              math.ts         mean, standardDeviation, pearson, spearman (rangi z remisami), createRandom (ziarno), shuffle
-             transfer.ts     format pliku eksportu (app/version/suites/runs) i walidacja importu ze ścieżką błędu
+             transfer.ts     format pliku eksportu (v2: suites, runs + evaluations/ratings/experiments przebiegów)
+                             i walidacja importu ze ścieżką błędu
              sample-suite.ts 8 promptów po polsku (fakt, matematyka, kod, streszczenie, format, kreatywne,
                              podchwytliwe, „nie wiem”) z wzorcami i kryteriami dla sędziego
   shared/    explain-box.ts („Co tu widać?”), format.ts (liczby i daty po polsku, odmiana `formatCount`, excerpt), bar-chart.ts,
@@ -78,6 +81,7 @@ src/app/
   lab/       bias-analysis.ts (positionBias, lengthBias, stability, familyBias — czyste funkcje na zapisanych
              ocenach), lab-results.ts (widoki wyników), lab-page.* (/lab?run=: uruchamianie eksperymentów)
   summary/   summary.ts (summarize: sędzia + moje oceny + szybkość na konfigurację), summary-page.*
+e2e/         ollama-mock.ts (atrapa /api/tags, /show, /ps, /chat przez page.route), *.spec.ts (Playwright)
 ```
 
 Wykresy: kolory kolumn to `--series-1..4` w `src/styles.css` (paleta sprawdzona walidatorem CVD dla jasnego
@@ -181,6 +185,12 @@ Etap 6:
 - Przerwany eksperyment (np. po przeładowaniu strony) widać jako „kompletne oceny x z y”; liczy się z tego, co zapisano.
 - Podsumowanie: jeden wykres na miarę (różne jednostki nie dzielą osi); ocena sędziego tylko z ocen `purpose: 'main'`.
 
+Etap 7:
+- Eksport przebiegu zabiera jego oceny sędziego, moje oceny i eksperymenty (`EXPORT_VERSION` 2; plik v1 wczytuje się
+  dalej). Ocena, moja ocena i eksperyment muszą wskazywać przebieg z tego samego pliku, eksperyment — oceny z pliku.
+  Import w jednej transakcji: wszystko albo nic.
+- Ramki „Co tu widać?” mają najwyżej 5 zdań; szczegóły trafiają do opisów przy kontrolkach.
+
 ## Zależności
 
 Runtime: tylko `idb` 8. Dev: to, co dał `ng new`, plus `fake-indexeddb` 6 (testy IndexedDB) i
@@ -196,7 +206,10 @@ Runtime: tylko `idb` 8. Dev: to, co dał `ng new`, plus `fake-indexeddb` 6 (test
 - IndexedDB w testach: `import 'fake-indexeddb/auto'` i w `beforeEach` `globalThis.indexedDB = new IDBFactory()`
   (świeża baza na test, zob. `db.spec.ts`). Serwisy używające bazy dostają fake `{ provide: Database, useValue }`.
 - Angular usuwa węzły tekstowe złożone z samych białych znaków między elementami: `<b>x:</b> <span>` traci spację.
-- E2E (etap 7): Playwright w `e2e/`, Ollama zamockowana przez `page.route`.
+- E2E: Playwright w `e2e/`, Ollama zamockowana przez `page.route` (`e2e/ollama-mock.ts`). Atrapa sędziego czyta
+  etykiety i kryteria ze schematu `format` i ocenia po treści odpowiedzi — test sprawdza, że A/B wracają do modeli.
+  Każdy test ma świeży kontekst przeglądarki (pusta IndexedDB i localStorage); stan startowy przez `addInitScript`.
+  Pliki e2e transpiluje Playwright — `ng build` ich nie typuje. Selektory po rolach i tekstach widocznych dla użytkownika.
 
 ## Warstwa edukacyjna
 
@@ -214,4 +227,4 @@ Każdy etap: `ng build` bez błędów → zielone `ng test` → prettier → com
 4. ✅ Sędzia: rubryka, anonimizacja, JSON Schema, walidacja i ponowienia, listwise/pairwise, ostrzeżenia, podgląd promptu.
 5. ✅ Moje oceny na ślepo i metryki zgodności.
 6. ✅ Laboratorium biasów i podsumowanie.
-7. E2E, przegląd ramek „Co tu widać?”, README z eksperymentami, porządki.
+7. ✅ E2E, przegląd ramek „Co tu widać?”, README z eksperymentami, porządki.

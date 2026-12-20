@@ -1,5 +1,5 @@
 import { buildChatRequest, ColumnConfig } from './column-config';
-import { Run } from './domain';
+import { HumanRating, JudgeEvaluation, LabExperiment, Run } from './domain';
 import { createSampleSuite } from './sample-suite';
 import { buildExport, describeImport, parseExport } from './transfer';
 
@@ -50,6 +50,79 @@ function sampleRun(): Run {
   };
 }
 
+function runData(run: Run): {
+  evaluations: JudgeEvaluation[];
+  ratings: HumanRating[];
+  experiments: LabExperiment[];
+} {
+  const promptId = run.generations[0].promptId;
+  return {
+    evaluations: [
+      {
+        id: 'e1',
+        runId: run.id,
+        createdAt: '2026-12-20T12:00:00.000Z',
+        purpose: 'lab',
+        experimentId: 'x1',
+        variant: 'odwrócona kolejność',
+        judge: {
+          model: 'gemma3:4b',
+          family: 'gemma3',
+          parameterSize: '4.3B',
+          think: false,
+          options: { temperature: 0, num_ctx: 8192 },
+        },
+        families: { 'qwen3:8b': 'qwen3' },
+        criteria: [{ id: 'poprawnosc', name: 'Poprawność', description: '', weight: 3 }],
+        mode: 'listwise',
+        orderSeed: 7,
+        reversed: true,
+        planned: 1,
+        verdicts: [
+          {
+            promptId,
+            configIds: ['c1'],
+            labels: { A: 'c1' },
+            request: {
+              model: 'gemma3:4b',
+              messages: [{ role: 'user', content: 'Oceń' }],
+              format: { type: 'object' },
+              options: { temperature: 0 },
+            },
+            attempts: [{ content: '{}', thinking: '', error: 'Brak oceny' }],
+            status: 'ok',
+            result: {
+              comments: { c1: 'dobrze' },
+              scores: { c1: { poprawnosc: 9 } },
+              comparison: '',
+              winner: 'c1',
+            },
+          },
+        ],
+      },
+    ],
+    ratings: [
+      {
+        id: `${run.id}:${promptId}`,
+        runId: run.id,
+        promptId,
+        labels: { A: 'c1' },
+        scores: { c1: 8 },
+        ratedAt: '2026-12-20T12:30:00.000Z',
+      },
+    ],
+    experiments: [
+      {
+        id: 'x1',
+        kind: 'position',
+        runId: run.id,
+        createdAt: '2026-12-20T12:00:00.000Z',
+        evaluationIds: ['e1'],
+      },
+    ],
+  };
+}
+
 /** Plik przechodzi przez JSON — tak jak przy prawdziwym eksporcie i imporcie. */
 const viaJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
@@ -89,6 +162,42 @@ describe('parseExport', () => {
     expect(result.ok && result.data.runs).toEqual([]);
   });
 
+  it('reads back evaluations, ratings and experiments exported with their run', () => {
+    const run = sampleRun();
+    const file = buildExport({ runs: [run], ...runData(run) }, '2026-12-20T13:00:00.000Z');
+
+    expect(parseExport(viaJson(file))).toEqual({ ok: true, data: file });
+  });
+
+  it('reads a version 1 file, which had no evaluations', () => {
+    const result = parseExport({ app: 'werdykt', version: 1, exportedAt: '', runs: [] });
+
+    expect(
+      result.ok && [result.data.evaluations, result.data.ratings, result.data.experiments],
+    ).toEqual([[], [], []]);
+  });
+
+  it('rejects an evaluation whose run is not in the file', () => {
+    const run = sampleRun();
+    const file = viaJson(buildExport(runData(run), ''));
+
+    expect(parseExport(file)).toEqual({
+      ok: false,
+      error: 'evaluations[0].runId: oczekiwano id przebiegu z tego pliku.',
+    });
+  });
+
+  it('rejects an experiment that points to a missing evaluation', () => {
+    const run = sampleRun();
+    const data = runData(run);
+    data.experiments[0].evaluationIds = ['e1', 'e9'];
+
+    expect(parseExport(viaJson(buildExport({ runs: [run], ...data }, '')))).toEqual({
+      ok: false,
+      error: 'experiments[0].evaluationIds[1]: oczekiwano id oceny sędziego z tego pliku.',
+    });
+  });
+
   it('rejects files from other apps and newer format versions', () => {
     expect(parseExport({ suites: [] })).toMatchObject({ ok: false });
     expect(parseExport([1, 2])).toEqual({ ok: false, error: 'plik: oczekiwano obiektu.' });
@@ -121,10 +230,19 @@ describe('parseExport', () => {
 });
 
 describe('describeImport', () => {
-  it('summarises added and replaced records', () => {
+  it('summarises added and replaced records, listing evaluations only when present', () => {
+    const none = { added: 0, replaced: 0 };
     expect(
-      describeImport({ suites: { added: 1, replaced: 0 }, runs: { added: 2, replaced: 3 } }),
-    ).toBe('Zestawy: dodano 1, zastąpiono 0 · Przebiegi: dodano 2, zastąpiono 3.');
+      describeImport({
+        suites: { added: 1, replaced: 0 },
+        runs: { added: 2, replaced: 3 },
+        evaluations: none,
+        ratings: { added: 0, replaced: 4 },
+        experiments: none,
+      }),
+    ).toBe(
+      'Zestawy: dodano 1, zastąpiono 0 · Przebiegi: dodano 2, zastąpiono 3 · Moje oceny: dodano 0, zastąpiono 4.',
+    );
   });
 });
 

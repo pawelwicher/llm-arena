@@ -8,9 +8,9 @@
   </p>
   <p>
     Przy <code>temperature: 0</code> model zawsze bierze najbardziej prawdopodobny token, więc
-    <code>seed</code> nic nie zmienia; przy wyższej temperaturze ten sam <code>seed</code> powtarza
-    odpowiedź. Nawet wtedy identyczny wynik nie jest gwarantowany: obliczenia na GPU zależą od
-    kolejności sumowania, która może się zmienić np. gdy serwer liczy kilka żądań naraz.
+    <code>seed</code> nic nie zmienia, a przy wyższej temperaturze ten sam
+    <code>seed</code> powtarza odpowiedź — choć obliczenia na GPU potrafią to zaburzyć, gdy serwer
+    liczy kilka żądań naraz.
   </p>
   <p>
     Puste pole oznacza, że parametr nie trafia do żądania i obowiązuje wartość z Modelfile

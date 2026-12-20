@@ -2,19 +2,20 @@
 
 <app-explain-box>
   <p>
-    <strong>Parametry</strong> (np. 8.2B) to liczba wag sieci. <strong>Kwantyzacja</strong> (np.
-    Q4_K_M) mówi, iloma bitami zapisano średnio jedną wagę: ok. 4,5 bita zamiast 16. Dlatego model
-    8B zajmuje ok. 5 GB zamiast 16 GB, kosztem niewielkiej utraty jakości.
+    <strong>Parametry</strong> (np. 8.2B) to liczba wag sieci, a <strong>kwantyzacja</strong> (np.
+    Q4_K_M) mówi, iloma bitami zapisano średnio jedną wagę — ok. 4,5 zamiast 16, dlatego model 8B
+    zajmuje ok. 5 GB, a nie 16 GB.
   </p>
   <p>
-    <strong>Maks. kontekst</strong> to długość tekstu, na jakiej model był trenowany. Ollama
-    przydziela domyślnie mniej (<code>num_ctx</code>). Ile dokładnie, widać w kolumnie „Kontekst”
-    modelu załadowanego do pamięci. Dłuższy prompt zostanie przycięty.
+    <strong>Maks. kontekst</strong> to długość tekstu, na jakiej model trenowano, ale Ollama
+    przydziela domyślnie mniej (<code>num_ctx</code> 4096) — faktyczną wartość widać w kolumnie
+    „Kontekst” modelu załadowanego do pamięci. Dłuższy prompt Ollama obcina bez żadnego błędu, a
+    wiadomość systemowa z początku rozmowy przepada.
   </p>
   <p>
     Model trafia do pamięci przy pierwszym żądaniu i zostaje w niej przez
-    <code>keep_alive</code> (domyślnie 5 minut). Stąd długi <code>load_duration</code> przy
-    pierwszym zapytaniu. Jeśli „Na GPU” pokazuje mniej niż 100%, część warstw liczy procesor i
+    <code>keep_alive</code> (domyślnie 5 minut) — stąd długi <code>load_duration</code> przy
+    pierwszym pytaniu. Jeśli „Na GPU” pokazuje mniej niż 100%, część warstw liczy procesor i
     generowanie wyraźnie zwalnia.
   </p>
 </app-explain-box>

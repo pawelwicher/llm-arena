@@ -3,19 +3,19 @@
 <app-explain-box>
   <p>
     <strong>LLM-as-judge</strong> to ocena odpowiedzi przez inny model według rubryki. Sędzia nie
-    zna nazw modeli: dostaje odpowiedzi oznaczone A, B, C w losowej kolejności (ziarno zapisuje się
-    przy ocenie), a etykiety wracają do modeli dopiero po werdykcie.
+    zna nazw modeli: dostaje odpowiedzi oznaczone A, B, C w kolejności losowanej z zapisanego
+    ziarna, a etykiety wracają do modeli dopiero po werdykcie.
   </p>
   <p>
-    Format odpowiedzi wymusza JSON Schema w polu <code>format</code> — Ollama pozwala modelowi
-    generować tylko tokeny zgodne ze schematem, także w podanej kolejności pól. Komentarz stoi przed
-    ocenami, więc sędzia najpierw uzasadnia, a potem ocenia. Schemat nie chroni jednak przed
-    ucięciem przez <code>num_predict</code> ani przed ocenami niezgodnymi z uzasadnieniem: dlatego
-    jest walidacja i do dwóch ponowień z opisem błędu.
+    Pole <code>format</code> z JSON Schema pozwala modelowi generować tylko tokeny zgodne ze
+    schematem, w podanej kolejności pól — dlatego komentarz stoi przed ocenami i sędzia najpierw
+    uzasadnia, a potem ocenia. Schemat nie chroni przed ucięciem przez <code>num_predict</code> ani
+    przed ocenami sprzecznymi z uzasadnieniem, więc kod waliduje odpowiedź i ponawia ją z opisem
+    błędu.
   </p>
   <p>
-    Średnią ważoną liczy kod, nie sędzia. Gdy zwycięzca wskazany przez sędziego nie ma najwyższej
-    średniej, werdykt jest oznaczony jako niespójny.
+    Średnią ważoną liczy kod, nie sędzia; werdykt, w którym zwycięzca nie ma najwyższej średniej,
+    jest oznaczony jako niespójny.
   </p>
 </app-explain-box>
 

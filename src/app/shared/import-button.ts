@@ -3,7 +3,7 @@ import { Database } from '../core/db';
 import { errorMessage } from '../core/ollama-client';
 import { describeImport, ImportReport, parseExport } from '../core/transfer';
 
-/** Import pliku eksportu (zestawy i przebiegi). Rekord o tym samym id zastępuje istniejący. */
+/** Import pliku eksportu (zestawy, przebiegi i ich oceny). Rekord o tym samym id zastępuje istniejący. */
 @Component({
   selector: 'app-import-button',
   changeDetection: ChangeDetectionStrategy.OnPush,

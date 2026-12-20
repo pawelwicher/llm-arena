@@ -28,11 +28,15 @@ Aplikacja: http://localhost:4200. Żądania do `/api/*` dev server przekazuje do
 > globalny npm jest za stary (znany błąd npm 10). Zaktualizuj go (`npm install -g npm@11`)
 > albo użyj npm dołączonego do Node.
 
-Testy jednostkowe:
+Testy jednostkowe (Vitest) i end-to-end (Playwright):
 
 ```
 npx ng test --watch=false
+npm run e2e
 ```
+
+Testy e2e uruchamiają własny dev server na porcie 4311 i zainstalowanego Chrome'a; Ollama nie jest do nich
+potrzebna (odpowiedzi podstawia `e2e/ollama-mock.ts`).
 
 ## Zmienne środowiskowe Ollamy
 
@@ -61,11 +65,13 @@ src/app/judge/    Sędzia: rubryka, anonimizacja, JSON Schema, walidacja z ponow
 src/app/ratings/  Moje oceny na ślepo i zgodność z sędzią (zwycięzca, Spearman, rozbieżności)
 src/app/lab/      Laboratorium biasów: pozycja, długość, stabilność, własna rodzina
 src/app/summary/  Podsumowanie: ocena sędziego, moja ocena, wygrane i szybkość na konfigurację
+e2e/              testy Playwright z atrapą Ollamy
 ```
 
 Zestawy, przebiegi, oceny sędziego, moje oceny i eksperymenty są w IndexedDB przeglądarki (baza `werdykt`),
 kolumny areny i ustawienia sędziego w `localStorage`.
-Eksport i import to pliki JSON — ten sam format dla zestawów i przebiegów.
+Eksport i import to pliki JSON — ten sam format dla zestawów i przebiegów; przebieg jedzie razem ze swoimi
+ocenami sędziego, moimi ocenami i eksperymentami.
 
 Konwencje projektu: [CLAUDE.md](CLAUDE.md). Wymagania: [SPEC.md](SPEC.md).
 

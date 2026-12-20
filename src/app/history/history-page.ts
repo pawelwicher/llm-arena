@@ -85,12 +85,12 @@ export class HistoryPage {
   protected exportSelected(): void {
     const runs = this.selectedRuns();
     if (runs.length === 0) return;
-    this.download(runs);
+    void this.download(runs);
   }
 
   protected exportOne(id: string): void {
     const run = this.list().find((r) => r.id === id);
-    if (run) this.download([run]);
+    if (run) void this.download([run]);
   }
 
   protected async remove(id: string): Promise<void> {
@@ -110,9 +110,15 @@ export class HistoryPage {
     this.runs.reload();
   }
 
-  private download(runs: Run[]): void {
-    const now = new Date().toISOString();
-    const kind = runs.length === 1 ? 'przebieg' : 'przebiegi';
-    downloadJson(exportFileName(kind, now), buildExport({ runs }, now));
+  /** Przebiegi jadą razem ze swoimi ocenami sędziego, moimi ocenami i eksperymentami. */
+  private async download(runs: Run[]): Promise<void> {
+    try {
+      const data = await this.db.listRunData(runs.map((r) => r.id));
+      const now = new Date().toISOString();
+      const kind = runs.length === 1 ? 'przebieg' : 'przebiegi';
+      downloadJson(exportFileName(kind, now), buildExport({ runs, ...data }, now));
+    } catch (error) {
+      this.actionError.set(`Eksport nie powiódł się: ${errorMessage(error)}`);
+    }
   }
 }
