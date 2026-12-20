@@ -1,0 +1,11 @@
+<header>
+  <span class="brand">Werdykt</span>
+  <nav>
+    @for (link of links; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active">{{ link.label }}</a>
+    }
+  </nav>
+</header>
+<main>
+  <router-outlet />
+</main>

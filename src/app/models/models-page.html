@@ -1,0 +1,197 @@
+<h1>Modele</h1>
+
+<app-explain-box>
+  <p>
+    <strong>Parametry</strong> (np. 8.2B) to liczba wag sieci. <strong>Kwantyzacja</strong> (np.
+    Q4_K_M) mówi, iloma bitami zapisano średnio jedną wagę: ok. 4,5 bita zamiast 16. Dlatego model
+    8B zajmuje ok. 5 GB zamiast 16 GB, kosztem niewielkiej utraty jakości.
+  </p>
+  <p>
+    <strong>Maks. kontekst</strong> to długość tekstu, na jakiej model był trenowany. Ollama
+    przydziela domyślnie mniej (<code>num_ctx</code>). Ile dokładnie, widać w kolumnie „Kontekst”
+    modelu załadowanego do pamięci. Dłuższy prompt zostanie przycięty.
+  </p>
+  <p>
+    Model trafia do pamięci przy pierwszym żądaniu i zostaje w niej przez
+    <code>keep_alive</code> (domyślnie 5 minut). Stąd długi <code>load_duration</code> przy
+    pierwszym zapytaniu. Jeśli „Na GPU” pokazuje mniej niż 100%, część warstw liczy procesor i
+    generowanie wyraźnie zwalnia.
+  </p>
+</app-explain-box>
+
+<section class="card">
+  <div class="section-head">
+    <h2>Zainstalowane <code>/api/tags</code></h2>
+    <button type="button" (click)="installed.reload()" [disabled]="installed.isLoading()">
+      Odśwież
+    </button>
+  </div>
+  @if (installed.error(); as error) {
+    <p class="error">Nie udało się pobrać listy modeli: {{ error.message }}. Czy Ollama działa?</p>
+  } @else if (installedRows(); as rows) {
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>Rodzina</th>
+          <th class="num">Parametry</th>
+          <th>Kwantyzacja</th>
+          <th class="num">Rozmiar</th>
+          <th>Możliwości</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows; track row.name) {
+          <tr [class.selected]="row.name === selected()">
+            <td>
+              <button type="button" class="link" (click)="selected.set(row.name)">
+                {{ row.name }}
+              </button>
+              @if (row.loaded) {
+                <span class="chip chip-accent">w pamięci</span>
+              }
+            </td>
+            <td>{{ row.family }}</td>
+            <td class="num">{{ row.parameters }}</td>
+            <td>{{ row.quantization }}</td>
+            <td class="num">{{ row.size }}</td>
+            <td>
+              @for (capability of row.capabilities; track capability) {
+                <span class="chip">{{ capability }}</span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="muted">
+              Brak modeli. Pobierz jakiś poleceniem <code>ollama pull</code>.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <p class="muted hint">
+      Kliknij nazwę modelu, żeby zobaczyć szczegóły z <code>/api/show</code>.
+    </p>
+  } @else {
+    <p class="muted">Ładowanie…</p>
+  }
+</section>
+
+@if (selected(); as name) {
+  <section class="card">
+    <div class="section-head">
+      <h2>{{ name }} <code>/api/show</code></h2>
+      <button type="button" (click)="selected.set(undefined)">Zamknij</button>
+    </div>
+    @if (details.error(); as error) {
+      <p class="error">{{ error.message }}</p>
+    } @else if (detailsView(); as view) {
+      <dl class="facts">
+        <dt>Architektura</dt>
+        <dd>{{ view.architecture }}</dd>
+        <dt>Parametry</dt>
+        <dd>{{ view.parameters }}</dd>
+        <dt>Kwantyzacja</dt>
+        <dd>{{ view.quantization }}</dd>
+        <dt>Maks. kontekst</dt>
+        <dd>{{ view.maxContext }}</dd>
+        <dt>Możliwości</dt>
+        <dd>
+          @for (capability of view.capabilities; track capability) {
+            <span class="chip">{{ capability }}</span>
+          } @empty {
+            —
+          }
+        </dd>
+        <dt>Thinking</dt>
+        <dd>{{ view.thinking }}</dd>
+      </dl>
+
+      <h3>Domyślne parametry z Modelfile</h3>
+      @if (view.defaults.length > 0) {
+        <p class="muted">
+          Model używa tych wartości, gdy żądanie nie poda własnych w <code>options</code>.
+        </p>
+        <table class="compact">
+          <tbody>
+            @for (param of view.defaults; track $index) {
+              <tr>
+                <td>
+                  <code>{{ param.name }}</code>
+                </td>
+                <td>
+                  <code>{{ param.value }}</code>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="muted">Modelfile nie ustawia parametrów. Obowiązują wartości domyślne Ollamy.</p>
+      }
+    } @else {
+      <p class="muted">Ładowanie…</p>
+    }
+  </section>
+}
+
+<section class="card">
+  <div class="section-head">
+    <h2>Załadowane do pamięci <code>/api/ps</code></h2>
+    <button type="button" (click)="running.reload()" [disabled]="running.isLoading()">
+      Odśwież
+    </button>
+  </div>
+  @if (actionError(); as message) {
+    <p class="error">{{ message }}</p>
+  }
+  @if (running.error(); as error) {
+    <p class="error">{{ error.message }}</p>
+  } @else if (runningRows(); as rows) {
+    @if (rows.length === 0) {
+      <p class="muted">
+        Żaden model nie jest teraz w pamięci. Ollama załaduje model przy pierwszym żądaniu.
+      </p>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th class="num">W pamięci</th>
+            <th class="num">Na GPU</th>
+            <th class="num">Kontekst</th>
+            <th>Wyładowanie</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows; track row.name) {
+            <tr>
+              <td>{{ row.name }}</td>
+              <td class="num">{{ row.size }}</td>
+              <td class="num" [class.warn]="row.partlyOnCpu">{{ row.gpu }}</td>
+              <td class="num">{{ row.context }}</td>
+              <td>{{ row.expiresAt }} ({{ row.expiresIn }})</td>
+              <td>
+                <button
+                  type="button"
+                  (click)="unload(row.name)"
+                  [disabled]="unloading().has(row.name)"
+                >
+                  Wyładuj
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="muted hint">
+        „Wyładuj” wysyła <code>&#123;"model": "…", "messages": [], "keep_alive": 0&#125;</code> na
+        <code>/api/chat</code>.
+      </p>
+    }
+  } @else {
+    <p class="muted">Ładowanie…</p>
+  }
+</section>

@@ -1,0 +1,69 @@
+# Werdykt
+
+Lokalna arena modeli Ollama z sędzią LLM — aplikacja edukacyjna do porównywania modeli językowych,
+mierzenia ich szybkości i badania, gdzie zawodzi ocena jednego modelu przez drugi (LLM-as-judge).
+
+Aplikacja nie ma backendu: Angular rozmawia z Ollamą przez proxy dev servera.
+
+## Wymagania
+
+- Node 22.22+, 24.15+ albo 26+ (wymóg Angulara 22), npm 11. Projekt powstał na Node 26.8.2 / npm 11.19.1.
+- Angular CLI 22.
+- [Ollama](https://ollama.com) działająca na `http://localhost:11434` i co najmniej jeden model do czatu, np.:
+
+  ```
+  ollama pull qwen3:8b
+  ```
+
+## Uruchomienie
+
+```
+npm install
+npm start
+```
+
+Aplikacja: http://localhost:4200. Żądania do `/api/*` dev server przekazuje do Ollamy (`proxy.conf.json`).
+
+> Jeśli `npm install` kończy się błędem `Cannot read properties of null (reading 'edgesOut')`,
+> globalny npm jest za stary (znany błąd npm 10). Zaktualizuj go (`npm install -g npm@11`)
+> albo użyj npm dołączonego do Node.
+
+Testy jednostkowe:
+
+```
+npx ng test --watch=false
+```
+
+## Zmienne środowiskowe Ollamy
+
+Ustawia się je dla serwera Ollamy, nie dla aplikacji. Na Windows: zamknij Ollamę (ikona w zasobniku),
+ustaw zmienną dla swojego konta (np. w PowerShell
+`[Environment]::SetEnvironmentVariable('OLLAMA_NUM_PARALLEL', '2', 'User')`) i uruchom Ollamę ponownie.
+
+| Zmienna | Domyślnie | Znaczenie dla aplikacji |
+|---|---|---|
+| `OLLAMA_NUM_PARALLEL` | 1 | Ile żądań **jeden model** obsługuje naraz. Przy 1 tryb równoległy areny dla tego samego modelu i tak ustawia żądania w kolejce. Każde równoległe żądanie dostaje własny bufor kontekstu, więc pamięć rośnie razy N. |
+| `OLLAMA_MAX_LOADED_MODELS` | 3 × liczba GPU | Ile **różnych modeli** może być w pamięci jednocześnie. Model, który się nie mieści w VRAM, wypycha inny — widać to jako duży `load_duration`. |
+| `OLLAMA_MAX_QUEUE` | 512 | Ile żądań może czekać w kolejce; powyżej serwer zwraca 503. |
+| `OLLAMA_KEEP_ALIVE` | 5m | Jak długo model zostaje w pamięci po ostatnim żądaniu. |
+| `OLLAMA_CONTEXT_LENGTH` | 4096 | Domyślny `num_ctx`, gdy żądanie go nie poda. |
+
+## Struktura
+
+```
+src/app/core/     komunikacja z Ollamą: typy API, parser NDJSON, klient, statystyki generowania
+src/app/shared/   wspólne komponenty i formatowanie
+src/app/models/   widok Modele (/api/tags, /api/show, /api/ps, wyładowanie)
+```
+
+Konwencje projektu: [CLAUDE.md](CLAUDE.md). Wymagania: [SPEC.md](SPEC.md).
+
+## Eksperymenty do zrobienia
+
+Pełna lista powstanie razem z kolejnymi widokami. Na razie:
+
+1. **Kontekst maksymalny a przydzielony.** W widoku Modele otwórz szczegóły `qwen3:8b` („Maks. kontekst”: 40 960),
+   a potem zadaj modelowi dowolne pytanie i odśwież „Załadowane do pamięci”. Kolumna „Kontekst” pokaże 4096 —
+   tyle Ollama przydziela domyślnie. *Czego się spodziewać:* dłuższy prompt zostanie przycięty, jeśli nie podasz `num_ctx`.
+2. **Domyślne parametry z Modelfile.** W szczegółach modelu zobacz sekcję „Domyślne parametry”. *Czego się spodziewać:*
+   qwen3 ma własne `temperature 0.6` i `top_k 20` — to one działają, gdy w żądaniu nie podasz `options`.
