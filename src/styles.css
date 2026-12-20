@@ -102,6 +102,21 @@ button:hover:not(:disabled) {
   border-color: var(--accent);
 }
 
+/* Link nawigacyjny wyglądający jak przycisk (np. „Oceń sędzią”). */
+a.button {
+  display: inline-block;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.8rem;
+}
+
+a.button:hover {
+  border-color: var(--accent);
+}
+
 button:disabled {
   opacity: 0.55;
   cursor: default;

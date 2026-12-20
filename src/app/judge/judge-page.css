@@ -1,0 +1,86 @@
+:host {
+  display: block;
+  max-width: 78rem;
+}
+
+.plan {
+  margin: 0.5rem 0 0;
+}
+
+.setup {
+  display: grid;
+  grid-template-columns: minmax(18rem, 2fr) minmax(24rem, 3fr);
+  gap: 0 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 60rem) {
+  .setup {
+    grid-template-columns: 1fr;
+  }
+}
+
+fieldset > label,
+.options {
+  margin-top: 0.6rem;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.4rem 0.5rem;
+}
+
+.modes {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+label.radio {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.warning {
+  margin: 1rem 0 0;
+}
+
+.warning ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.2rem;
+}
+
+pre.raw {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+  max-height: 24rem;
+  overflow: auto;
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--accent);
+  margin-top: 0.75rem;
+}
+
+.run-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.evaluation-pick {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.evaluation-pick select {
+  min-width: 22rem;
+}

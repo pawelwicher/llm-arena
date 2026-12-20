@@ -1,0 +1,211 @@
+<h1>Sędzia</h1>
+
+<app-explain-box>
+  <p>
+    <strong>LLM-as-judge</strong> to ocena odpowiedzi przez inny model według rubryki. Sędzia nie
+    zna nazw modeli: dostaje odpowiedzi oznaczone A, B, C w losowej kolejności (ziarno zapisuje się
+    przy ocenie), a etykiety wracają do modeli dopiero po werdykcie.
+  </p>
+  <p>
+    Format odpowiedzi wymusza JSON Schema w polu <code>format</code> — Ollama pozwala modelowi
+    generować tylko tokeny zgodne ze schematem, także w podanej kolejności pól. Komentarz stoi przed
+    ocenami, więc sędzia najpierw uzasadnia, a potem ocenia. Schemat nie chroni jednak przed
+    ucięciem przez <code>num_predict</code> ani przed ocenami niezgodnymi z uzasadnieniem: dlatego
+    jest walidacja i do dwóch ponowień z opisem błędu.
+  </p>
+  <p>
+    Średnią ważoną liczy kod, nie sędzia. Gdy zwycięzca wskazany przez sędziego nie ma najwyższej
+    średniej, werdykt jest oznaczony jako niespójny.
+  </p>
+</app-explain-box>
+
+@if (runsError(); as error) {
+  <p class="error">Nie udało się odczytać przebiegów: {{ error }}</p>
+}
+@if (modelsError(); as error) {
+  <p class="error">Nie udało się pobrać listy modeli z Ollamy: {{ error }}</p>
+}
+
+<section class="card">
+  <h2>Przebieg do oceny</h2>
+  @if (runOptions().length === 0) {
+    <p class="muted">
+      Nie ma przebiegu z co najmniej dwiema konfiguracjami. Uruchom zestaw w
+      <a routerLink="/suites">Zestawach</a> albo zapisz rundę areny.
+    </p>
+  } @else {
+    <select aria-label="Przebieg" (change)="selectRun(value($event))" [disabled]="runner.running()">
+      @for (option of runOptions(); track option.id) {
+        <option [value]="option.id" [selected]="option.id === selectedRun()?.id">
+          {{ option.label }}
+        </option>
+      }
+    </select>
+    @if (selectedRun(); as run) {
+      <p class="muted plan">
+        {{ planText() }}
+        <a [routerLink]="['/history', run.id]">Odpowiedzi tego przebiegu →</a>
+      </p>
+    }
+  }
+</section>
+
+<div class="setup">
+  <section class="card">
+    <h2>Model sędziego</h2>
+    <fieldset [disabled]="runner.running()">
+      <label>
+        Model
+        <select (change)="setModel(value($event))">
+          <option value="" [selected]="!judgeIdentity()" disabled>— wybierz model —</option>
+          @for (model of chatModels(); track model.name) {
+            <option [value]="model.name" [selected]="model.name === setup().model">
+              {{ model.name }} ({{ model.details.family }}, {{ model.details.parameter_size }})
+            </option>
+          }
+        </select>
+      </label>
+      @if (thinkChoices().length > 0) {
+        <label title="Thinking zużywa limit num_predict — JSON może się nie zmieścić.">
+          think
+          <select (change)="setThink(value($event))">
+            <option value="" [selected]="setup().think === undefined">domyślnie modelu</option>
+            @for (choice of thinkChoices(); track choice) {
+              <option [value]="choice" [selected]="setup().think === choice">{{ choice }}</option>
+            }
+          </select>
+        </label>
+      }
+      <div class="options">
+        @for (field of fields; track field.key) {
+          <label [title]="field.hint">
+            {{ field.label }}
+            <input
+              type="number"
+              [step]="field.step"
+              [attr.min]="field.min"
+              [value]="setup()[field.key]"
+              (change)="setNumber(field.key, value($event))"
+            />
+          </label>
+        }
+      </div>
+      <div class="modes" role="radiogroup" aria-label="Tryb oceny">
+        <label class="radio">
+          <input
+            type="radio"
+            name="judge-mode"
+            [checked]="setup().mode === 'listwise'"
+            (change)="setMode('listwise')"
+          />
+          <span><strong>Wszystkie naraz</strong> (listwise) — jedno wywołanie na prompt.</span>
+        </label>
+        <label class="radio">
+          <input
+            type="radio"
+            name="judge-mode"
+            [checked]="setup().mode === 'pairwise'"
+            (change)="setMode('pairwise')"
+          />
+          <span>
+            <strong>Parami</strong> (pairwise) — każda para osobno; więcej wywołań, ale sędzia
+            porównuje tylko dwie odpowiedzi.
+          </span>
+        </label>
+      </div>
+    </fieldset>
+    @if (warnings().length > 0) {
+      <div class="warning">
+        <strong>Uwaga</strong>
+        <ul>
+          @for (warning of warnings(); track warning) {
+            <li>{{ warning }}</li>
+          }
+        </ul>
+      </div>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Rubryka</h2>
+    <app-rubric-editor
+      [criteria]="setup().criteria"
+      [disabled]="runner.running()"
+      (changed)="setCriteria($event)"
+    />
+  </section>
+</div>
+
+@if (preview(); as preview) {
+  <section class="card">
+    <div class="section-head">
+      <h2>Podgląd promptu sędziego</h2>
+      <select aria-label="Wywołanie do podglądu" (change)="previewIndex.set(+value($event))">
+        @for (option of previewOptions(); track option.index) {
+          <option [value]="option.index" [selected]="option.index === previewIndex()">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </div>
+    <p class="muted">
+      Dokładnie to dostanie sędzia. Kolejność odpowiedzi wynika z ziarna
+      <code>{{ orderSeed() }}</code>
+      <button type="button" class="link" (click)="rerollOrder()" [disabled]="runner.running()">
+        losuj inną
+      </button>
+      — które modele kryją się pod etykietami, zobaczysz dopiero w werdykcie.
+    </p>
+    <h3>Wiadomość systemowa</h3>
+    <pre class="raw">{{ preview.system }}</pre>
+    <h3>Wiadomość użytkownika</h3>
+    <pre class="raw">{{ preview.user }}</pre>
+    <details>
+      <summary>Całe żądanie JSON (z JSON Schema w polu <code>format</code>)</summary>
+      <pre class="raw">{{ preview.json }}</pre>
+    </details>
+  </section>
+}
+
+<div class="run-bar">
+  <button type="button" class="primary" (click)="start()" [disabled]="!!runBlocker()">
+    Oceń przebieg
+  </button>
+  <button type="button" (click)="runner.stop()" [disabled]="!runner.running()">Stop</button>
+  @if (runBlocker(); as blocker) {
+    <span class="muted">{{ blocker }}</span>
+  }
+</div>
+@if (runner.saveError(); as error) {
+  <p class="error">{{ error }}</p>
+}
+@if (actionError(); as error) {
+  <p class="error">{{ error }}</p>
+}
+
+@if (selectedRun(); as run) {
+  <section class="card">
+    <div class="section-head">
+      <h2>Oceny tego przebiegu</h2>
+      @if (evaluationOptions().length > 0) {
+        <div class="evaluation-pick">
+          <select aria-label="Ocena" (change)="evaluationId.set(value($event))">
+            @for (option of evaluationOptions(); track option.id) {
+              <option [value]="option.id" [selected]="option.id === evaluationId()">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+          <button type="button" (click)="removeEvaluation()" [disabled]="evaluationRunning()">
+            Usuń
+          </button>
+        </div>
+      }
+    </div>
+    @if (evaluation(); as evaluation) {
+      <app-evaluation-view [evaluation]="evaluation" [run]="run" [live]="live()" />
+    } @else {
+      <p class="muted">Ten przebieg nie ma jeszcze ocen sędziego.</p>
+    }
+  </section>
+}

@@ -32,5 +32,10 @@ export const routes: Routes = [
     title: 'Przebieg · Werdykt',
     loadComponent: () => import('./history/run-page').then((m) => m.RunPage),
   },
+  {
+    path: 'judge',
+    title: 'Sędzia · Werdykt',
+    loadComponent: () => import('./judge/judge-page').then((m) => m.JudgePage),
+  },
   { path: '**', redirectTo: 'models' },
 ];

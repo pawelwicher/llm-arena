@@ -48,8 +48,11 @@ src/app/
              generation.ts   reduktor stanu generowania + statystyki (ns → ms, tok/s, TTFT) + consumeStream
              model-facts.ts  fakty o modelu z /api/show i /api/ps
              column-config.ts ColumnConfig (model + parametry), buildChatRequest, sameSettings
-             domain.ts       Suite, SuitePrompt, Run, Generation (= GenerationResult + promptId/configId/request)
-             db.ts           serwis IndexedDB (idb), otwierany leniwie; upgrade wgrywa przykładowy zestaw
+             domain.ts       Suite, SuitePrompt, Run, Generation (= GenerationResult + promptId/configId/request),
+                             JudgeEvaluation/JudgeVerdict, HumanRating, LabExperiment
+             db.ts           serwis IndexedDB (idb), otwierany leniwie; v1 wgrywa przykładowy zestaw, v2 dodaje
+                             evaluations/ratings/experiments (indeks runId); usunięcie przebiegu kasuje jego oceny
+             math.ts         mean, standardDeviation, pearson, spearman (rangi z remisami), createRandom (ziarno), shuffle
              transfer.ts     format pliku eksportu (app/version/suites/runs) i walidacja importu ze ścieżką błędu
              sample-suite.ts 8 promptów po polsku (fakt, matematyka, kod, streszczenie, format, kreatywne,
                              podchwytliwe, „nie wiem”) z wzorcami i kryteriami dla sędziego
@@ -62,7 +65,13 @@ src/app/
   suites/    suite-runner.ts (serwis root + progressCells), suite-editor.ts, suite-run-panel.ts, suites-page.*
   history/   run-stats.ts (configTotals), run-compare.ts (compareRuns), run-totals.ts, run-answers.ts,
              prompt-picker.ts, history-page.*, run-page.* (/history/:id), compare-page.* (/history/compare?a=&b=)
-  …          kolejne widoki: judge/, ratings/, lab/, summary/
+  judge/     rubric.ts (DEFAULT_CRITERIA, criterionKey, weightedScore), anonymize.ts (planJudging: jednostki
+             oceny + kolejność z ziarna), judge-prompt.ts (schemat, prompty, requestForUnit, retryMessages),
+             judge-validation.ts (parseVerdict → błędy pisane do modelu, toVerdictResult), judge-setup.ts
+             (ustawienia w localStorage, ostrzeżenia, createEvaluation), scoring.ts (judgeTotals, niespójność),
+             judge-runner.ts (runVerdict z ponowieniami + serwis root z kolejką ocen), judge-page.*,
+             rubric-editor.ts, evaluation-view.ts, verdict-card.ts
+  …          kolejne widoki: ratings/, lab/, summary/
 ```
 
 Wykresy: kolory kolumn to `--series-1..4` w `src/styles.css` (paleta sprawdzona walidatorem CVD dla jasnego
@@ -81,6 +90,11 @@ Przed użyciem nowego pola sprawdź docs.ollama.com i odpowiedź działającego 
   (llama3.2); `think: true` do takiego modelu → HTTP 400. `format` (JSON Schema) działa razem z `think`.
 - Wyładowanie: `POST /api/chat` z `messages: []` i `keep_alive: 0` → `done_reason: "unload"`. Jest asynchroniczne:
   model znika z `/api/ps` dopiero po kilku sekundach (wcześniej ma `expires_at` ≈ teraz).
+- `format` (JSON Schema) wymusza kolejność pól, `enum` oraz `minimum`/`maximum` liczb całkowitych (prompt
+  „oceń 0–100” dał oceny przycięte do zakresu). Pole tekstowe bez limitu potrafi się zapętlić (llama3.2 generowała
+  > 3 min) — sędzia ma zawsze `num_predict` i `maxLength`, a walidacja obsługuje ucięty JSON.
+- Prompt dłuższy niż `num_ctx` jest obcinany **bez błędu** do ok. połowy kontekstu (ctx 1024 → 514 tokenów,
+  2048 → 1026), a wiadomość systemowa z początku przepada. Sędzia ma domyślnie `num_ctx: 8192` + ostrzeżenie.
 
 Zmierzone (Ollama 0.40.24, RTX 4070 12 GB):
 - `load_duration`: model w pamięci 2–25 ms, zimny start 1–30 s. Dwa równoległe żądania przy zimnym starcie
@@ -125,6 +139,18 @@ Etap 3:
 - `linkedSignal`: kopia robocza zestawu, wybór kolumn w panelu, wybrany prompt (wariant z `previous` — zachowuje
   wybór, gdy dochodzą nowe odpowiedzi).
 
+Etap 4:
+- Sędzia ocenia tylko odpowiedzi `done`; prompt z mniej niż 2 takimi jest pomijany. Thinking ocenianych modeli
+  nie trafia do sędziego. System prompt kolumny też nie (to badana konfiguracja), system prompt promptu — tak.
+- Klucze JSON sędziego po polsku w ASCII (`odpowiedzi`, `komentarz`, `oceny`, `porownanie`, `zwyciezca`, `remis`);
+  klucz kryterium = `criterionKey(name)`. Średnią ważoną liczy kod; zwycięzca ≠ najwyższa średnia = „niespójny”.
+- `orderSeed` (kolejność odpowiedzi) jest niezależny od `options.seed` (próbkowanie sędziego). Ziarno kolejności
+  widać w podglądzie promptu i zostaje między ocenami, dopóki go nie wylosujesz — dwaj sędziowie dostają tę samą kolejność.
+- Werdykt zapisuje żądanie pierwszej próby i wszystkie próby (treść, thinking, final, błąd); ponowienie = żądanie
+  + `retryMessages`. Błąd HTTP i Stop nie są ponawiane. `MAX_ATTEMPTS = 3`.
+- Arena, zestaw i sędzia wzajemnie się blokują (strony sprawdzają `running()` pozostałych serwisów).
+- Pliki `*.testing.ts` = dane testowe współdzielone przez specy (wyłączone z `tsconfig.app.json`).
+
 ## Zależności
 
 Runtime: tylko `idb` 8. Dev: to, co dał `ng new`, plus `fake-indexeddb` 6 (testy IndexedDB) i
@@ -155,7 +181,7 @@ Każdy etap: `ng build` bez błędów → zielone `ng test` → prettier → com
 1. ✅ Szkielet, proxy, rdzeń Ollamy (NDJSON, klient, statystyki), widok Modele.
 2. ✅ Arena: kolumny 2–4, parametry, tryby po kolei/równolegle, Stop, thinking, surowe dane, wykresy, ostrzeżenie o przeładowaniu.
 3. ✅ Zestawy, IndexedDB, historia, porównanie przebiegów, eksport/import, przykładowy zestaw.
-4. Sędzia: rubryka, anonimizacja, JSON Schema, walidacja i ponowienia, listwise/pairwise, ostrzeżenia, podgląd promptu.
+4. ✅ Sędzia: rubryka, anonimizacja, JSON Schema, walidacja i ponowienia, listwise/pairwise, ostrzeżenia, podgląd promptu.
 5. Moje oceny na ślepo i metryki zgodności.
 6. Laboratorium biasów i podsumowanie.
 7. E2E, przegląd ramek „Co tu widać?”, README z eksperymentami, porządki.

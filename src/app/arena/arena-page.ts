@@ -14,6 +14,7 @@ import { errorMessage, OllamaClient } from '../core/ollama-client';
 import { BarChart, BarDatum, Better } from '../shared/bar-chart';
 import { ExplainBox } from '../shared/explain-box';
 import { formatBytes, formatInteger, formatMs, formatPercent, formatTps } from '../shared/format';
+import { JudgeRunner } from '../judge/judge-runner';
 import { SuiteRunner } from '../suites/suite-runner';
 import { ArenaStore } from './arena-store';
 import { ColumnEditor } from './column-editor';
@@ -57,6 +58,7 @@ export class ArenaPage {
   private readonly ollama = inject(OllamaClient);
   protected readonly store = inject(ArenaStore);
   private readonly suiteRunner = inject(SuiteRunner);
+  private readonly judge = inject(JudgeRunner);
 
   private readonly installed = resource({
     loader: ({ abortSignal }) => this.ollama.listModels(abortSignal),
@@ -72,6 +74,7 @@ export class ArenaPage {
   protected readonly runBlocker = computed(() => {
     if (this.store.running()) return 'Trwa runda.';
     if (this.suiteRunner.running()) return 'Trwa przebieg zestawu — zaczekaj albo go zatrzymaj.';
+    if (this.judge.running()) return 'Trwa ocena sędziego — pomiary byłyby zaburzone.';
     if (!this.store.prompt().trim()) return 'Wpisz prompt.';
     const missing = this.store.columns().findIndex((c) => !c.model);
     return missing >= 0 ? `Wybierz model w kolumnie ${missing + 1}.` : undefined;

@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ArenaStore } from '../arena/arena-store';
+import { JudgeRunner } from '../judge/judge-runner';
 import { STATUS_LABELS } from '../arena/column-output';
 import { describeConfig } from '../core/column-config';
 import { RunMode, Suite } from '../core/domain';
@@ -210,6 +211,7 @@ export class SuiteRunPanel {
 
   protected readonly runner = inject(SuiteRunner);
   private readonly arena = inject(ArenaStore);
+  private readonly judge = inject(JudgeRunner);
 
   protected readonly mode = signal<RunMode>('sequential');
   /** Domyślnie wszystkie kolumny; wybór wraca do „wszystkich”, gdy zmieni się zestaw kolumn w Arenie. */
@@ -237,6 +239,7 @@ export class SuiteRunPanel {
   protected readonly blocker = computed(() => {
     if (this.runner.running()) return 'Trwa przebieg.';
     if (this.arena.running()) return 'Trwa runda w Arenie.';
+    if (this.judge.running()) return 'Trwa ocena sędziego — pomiary byłyby zaburzone.';
     const pageBlocker = this.pageBlocker();
     if (pageBlocker) return pageBlocker;
     const prompts = this.suite().prompts;

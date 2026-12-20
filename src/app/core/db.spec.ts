@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
 import { TestBed } from '@angular/core/testing';
 import { IDBFactory } from 'fake-indexeddb';
+import { openDB } from 'idb';
 import { Database } from './db';
-import { Run, Suite } from './domain';
+import { JudgeEvaluation, Run, Suite } from './domain';
 import { SAMPLE_SUITE_ID } from './sample-suite';
 import { buildExport } from './transfer';
 
@@ -23,6 +24,21 @@ const run = (id: string, createdAt: string): Run => ({
   configs: [],
   prompts: [],
   generations: [],
+});
+
+const evaluation = (id: string, runId: string): JudgeEvaluation => ({
+  id,
+  runId,
+  createdAt: '2026-12-20T10:00:00.000Z',
+  purpose: 'main',
+  judge: { model: 'gemma3:4b', family: 'gemma3', parameterSize: '4.3B', options: {} },
+  families: {},
+  criteria: [],
+  mode: 'listwise',
+  orderSeed: 1,
+  reversed: false,
+  planned: 0,
+  verdicts: [],
 });
 
 describe('Database', () => {
@@ -71,5 +87,50 @@ describe('Database', () => {
     expect(report).toEqual({ suites: { added: 1, replaced: 1 }, runs: { added: 0, replaced: 1 } });
     expect((await db.getSuite(SAMPLE_SUITE_ID))?.name).toBe('Nowa nazwa');
     expect((await db.getRun('r1'))?.name).toBe('po imporcie');
+  });
+
+  it('upgrades a version 1 database without losing runs', async () => {
+    const v1 = await openDB('werdykt', 1, {
+      upgrade(old) {
+        old.createObjectStore('suites', { keyPath: 'id' });
+        old.createObjectStore('runs', { keyPath: 'id' });
+      },
+    });
+    await v1.put('runs', run('kept', '2026-12-01T10:00:00.000Z'));
+    v1.close();
+
+    expect((await db.getRun('kept'))?.id).toBe('kept');
+    await db.putEvaluation(evaluation('e1', 'kept'));
+    expect((await db.listEvaluations('kept')).map((e) => e.id)).toEqual(['e1']);
+  });
+
+  it('deletes the evaluations, ratings and experiments of a deleted run', async () => {
+    await db.putRun(run('r1', '2026-12-01T10:00:00.000Z'));
+    await db.putRun(run('r2', '2026-12-02T10:00:00.000Z'));
+    await db.putEvaluation(evaluation('e1', 'r1'));
+    await db.putEvaluation(evaluation('e2', 'r2'));
+    await db.putRating({
+      id: 'r1:p',
+      runId: 'r1',
+      promptId: 'p',
+      labels: {},
+      scores: {},
+      ratedAt: '',
+    });
+    await db.putExperiment({
+      id: 'x1',
+      kind: 'position',
+      runId: 'r1',
+      createdAt: '',
+      evaluationIds: ['e1'],
+    });
+
+    await db.deleteRun('r1');
+
+    expect(await db.getRun('r1')).toBeUndefined();
+    expect(await db.listEvaluations('r1')).toEqual([]);
+    expect(await db.listRatings('r1')).toEqual([]);
+    expect(await db.listExperiments('r1')).toEqual([]);
+    expect((await db.listEvaluations('r2')).map((e) => e.id)).toEqual(['e2']);
   });
 });

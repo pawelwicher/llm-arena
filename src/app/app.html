@@ -10,6 +10,16 @@
       ● {{ progress.text }}
     </a>
   }
+  @if (judgeProgress(); as progress) {
+    <a
+      class="progress"
+      [routerLink]="progress.lab ? '/lab' : '/judge'"
+      [queryParams]="{ run: progress.runId }"
+      title="Trwa ocena sędziego"
+    >
+      ● {{ progress.text }}
+    </a>
+  }
 </header>
 <main>
   <router-outlet />

@@ -57,9 +57,11 @@ src/app/models/   widok Modele (/api/tags, /api/show, /api/ps, wyładowanie)
 src/app/arena/    widok Arena (2–4 kolumny, po kolei/równolegle, Stop, statystyki, przeładowania)
 src/app/suites/   widok Zestawy (edycja zestawów, uruchamianie na kolumnach areny, postęp na żywo)
 src/app/history/  Historia przebiegów, szczegóły przebiegu, porównanie dwóch przebiegów
+src/app/judge/    Sędzia: rubryka, anonimizacja, JSON Schema, walidacja z ponowieniami, listwise/pairwise
 ```
 
-Zestawy i przebiegi są w IndexedDB przeglądarki (baza `werdykt`), kolumny areny w `localStorage`.
+Zestawy, przebiegi i oceny są w IndexedDB przeglądarki (baza `werdykt`), kolumny areny i ustawienia sędziego
+w `localStorage`.
 Eksport i import to pliki JSON — ten sam format dla zestawów i przebiegów.
 
 Konwencje projektu: [CLAUDE.md](CLAUDE.md). Wymagania: [SPEC.md](SPEC.md).

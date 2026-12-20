@@ -7,6 +7,15 @@ function number(value: number, fractionDigits: number): string {
   }).format(value);
 }
 
+export function formatNumber(value: number, fractionDigits: number): string {
+  return number(value, fractionDigits);
+}
+
+/** Ocena w skali 1–10 z jednym miejscem po przecinku; brak = "—". */
+export function formatScore(value: number | undefined): string {
+  return value === undefined ? '—' : number(value, 1);
+}
+
 /** Jednostki dziesiętne (1 GB = 10^9 B), tak jak w `ollama list`. */
 export function formatBytes(bytes: number): string {
   if (bytes >= 1e9) return `${number(bytes / 1e9, 1)} GB`;
